@@ -11,7 +11,7 @@
 :root { --cream: #ece4d3; --card: #f7f2e6; --red: #c8281e; --dark: #1f1b16; --teal: #2f6f73; --green: #3f9d6b; --muted: #6f6453; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 /* A4 portrait at 150 px per inch: 1240 x 1754 */
-html, body { width: 1240px; height: 1754px; background: var(--cream); }
+html, body { width: 1240px; height: 1754px; background: #fff; }
 body { font-family: 'Oswald', 'Arial Narrow', sans-serif; color: var(--dark); position: relative; overflow: hidden; }
 .wrap { position: absolute; left: 70px; right: 70px; top: 80px; text-align: center; }
 .title { font-weight: 600; font-size: 132px; line-height: .98; text-transform: uppercase; color: var(--red); }
@@ -68,7 +68,7 @@ body { font-family: 'Oswald', 'Arial Narrow', sans-serif; color: var(--dark); po
   <div class="treat"><svg id="iTreat" viewBox="-150 -96 300 192"></svg>Ada konsumsi dan souvenir</div>
 </div>
 
-<div class="cast"><img src="../build/puppet_bapak.png" alt=""><img class="doc" src="../build/puppet_dokter.png" alt=""><img src="../build/puppet_ibu.png" alt=""></div>
+<div class="cast"><img src="puppet_bapak_white.png" alt=""><img class="doc" src="puppet_dokter_white.png" alt=""><img src="puppet_ibu_white.png" alt=""></div>
 <div class="foot">Pemeriksaan Kulit dan Panas · Instalasi Gizi</div>
 
 <script>
@@ -88,7 +88,7 @@ const IC = {
     + pf(`<circle cx="30" cy="4" r="7" fill="#e0a02f"/>`) + pf(`<rect x="-30" y="-96" width="60" height="22" rx="4" fill="${GREEN}"/>`),
   // gift box (souvenir: pelembap) and a bread loaf (snack)
   gift: () => pf(`<rect x="-50" y="-20" width="100" height="70" rx="6" fill="#f2a6c0"/><rect x="-56" y="-40" width="112" height="26" rx="6" fill="#e889ab"/>`)
-    + pf(`<rect x="-9" y="-40" width="18" height="90" fill="${GREEN}"/><path d="M0,-40 C-20,-70 -46,-56 -30,-42 Z M0,-40 C20,-70 46,-56 30,-42 Z" fill="${GREEN}"/>`),
+    + pf(`<rect x="-9" y="-40" width="18" height="90" fill="#f4c430"/><path d="M0,-40 C-20,-70 -46,-56 -30,-42 Z M0,-40 C20,-70 46,-56 30,-42 Z" fill="#f4c430"/>`),
   bread: () => pf(`<path d="M-62,-4 C-66,-44 -26,-52 0,-48 C26,-52 66,-44 62,-4 L56,36 Q54,44 46,44 H-46 Q-54,44 -56,36 Z" fill="#d99a4e"/>`)
     + pf(`<path d="M-52,-8 C-54,-36 -24,-42 0,-38 C24,-42 54,-36 52,-8 L48,32 H-48 Z" fill="#f3d39a"/>`)
     + pf(`<path d="M-30,-30 q8,10 0,20 M0,-32 q8,10 0,20 M30,-30 q8,10 0,20" stroke="#d99a4e" stroke-width="6" fill="none" stroke-linecap="round"/>`),
