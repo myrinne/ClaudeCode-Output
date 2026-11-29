@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1240">
+<title>Signage pintu: Pemeriksaan Kulit dan Panas</title>
+<style>
+@font-face { font-family: 'Oswald'; font-weight: 500; src: url(../build/fonts/Oswald-normal-500-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Oswald'; font-weight: 600; src: url(../build/fonts/Oswald-normal-600-latin.woff2) format('woff2'); }
+@page { size: A4; margin: 0; }
+:root { --cream: #ece4d3; --card: #f7f2e6; --red: #c8281e; --dark: #1f1b16; --teal: #2f6f73; --green: #3f9d6b; --muted: #6f6453; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+/* A4 portrait at 150 px per inch: 1240 x 1754 */
+html, body { width: 1240px; height: 1754px; background: var(--cream); }
+body { font-family: 'Oswald', 'Arial Narrow', sans-serif; color: var(--dark); position: relative; overflow: hidden; }
+.wrap { position: absolute; left: 70px; right: 70px; top: 80px; text-align: center; }
+.title { font-weight: 600; font-size: 132px; line-height: .98; text-transform: uppercase; color: var(--red); }
+.today { display: inline-block; margin-top: 34px; background: var(--dark); color: #fff; font-weight: 600; font-size: 44px; padding: 8px 26px; }
+.today span { font-weight: 500; color: #f3d6b8; margin-right: 10px; }
+
+.info { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 44px; }
+.box { background: var(--card); border-radius: 26px; box-shadow: 3px 5px 10px rgba(42, 22, 8, .16); padding: 26px 20px 28px; display: flex; flex-direction: column; align-items: center; }
+.box svg { width: 170px; height: 130px; }
+.lab { font-weight: 500; font-size: 34px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-top: 6px; }
+.val { font-weight: 600; font-size: 58px; line-height: 1.05; color: var(--teal); text-transform: uppercase; margin-top: 2px; }
+
+.dont { margin-top: 24px; background: var(--card); border-radius: 26px; box-shadow: 3px 5px 10px rgba(42, 22, 8, .16); display: grid; grid-template-columns: 300px 1fr; align-items: center; padding: 22px 34px 22px 10px; text-align: left; }
+.dont svg { width: 300px; height: 250px; }
+.band { display: inline-block; background: var(--red); color: #fff; font-weight: 600; font-size: 72px; line-height: 1.1; padding: 2px 22px; text-transform: uppercase; white-space: nowrap; }
+.dont p { font-weight: 500; font-size: 40px; line-height: 1.2; margin-top: 16px; }
+
+.treat { margin-top: 26px; display: inline-flex; align-items: center; gap: 18px; background: var(--green); color: #fff; font-weight: 600; font-size: 50px; padding: 4px 38px 4px 10px; border-radius: 60px; }
+.treat svg { width: 210px; height: 130px; }
+
+.cast { position: absolute; left: 0; right: 0; bottom: 84px; display: flex; justify-content: center; align-items: flex-end; gap: 30px; }
+.cast img { height: 270px; }
+.cast img.doc { height: 306px; }
+.foot { position: absolute; left: 0; right: 0; bottom: 36px; text-align: center; font-weight: 500; font-size: 30px; color: var(--muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="paper" x="-15%" y="-15%" width="130%" height="135%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="warp"/>
+    <feDisplacementMap in="SourceGraphic" in2="warp" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="cut"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" seed="7" result="fib"/>
+    <feColorMatrix in="fib" type="matrix" values="0 0 0 0 .25  0 0 0 0 .17  0 0 0 0 .08  .5 0 0 0 -.14" result="tint"/>
+    <feComposite in="tint" in2="cut" operator="in" result="grain"/>
+    <feMerge result="tex"><feMergeNode in="cut"/><feMergeNode in="grain"/></feMerge>
+    <feDropShadow in="tex" dx="2.5" dy="3.5" stdDeviation="2.2" flood-color="#2a1608" flood-opacity=".38"/>
+  </filter>
+</defs></svg>
+
+<div class="wrap">
+  <div class="title">Pemeriksaan kulit<br>dan panas</div>
+  <div class="today"><span>Hari ini:</span>Senin, 30 November / Rabu, 2 Desember 2026</div>
+
+  <div class="info">
+    <div class="box"><svg id="iPlace" viewBox="-120 -92 240 184"></svg><div class="lab">Tempat</div><div class="val">Ruang Penerimaan</div></div>
+    <div class="box"><svg id="iTime" viewBox="-120 -92 240 184"></svg><div class="lab">Kapan</div><div class="val">Segera setelah<br>selesai kerja</div></div>
+  </div>
+
+  <div class="dont">
+    <svg id="iShower" viewBox="-150 -125 300 250"></svg>
+    <div><span class="band">Jangan mandi dulu</span><p>Mandi setelah pemeriksaan kulit selesai.</p></div>
+  </div>
+
+  <div class="treat"><svg id="iTreat" viewBox="-150 -96 300 192"></svg>Ada konsumsi dan souvenir</div>
+</div>
+
+<div class="cast"><img src="../build/puppet_bapak.png" alt=""><img class="doc" src="../build/puppet_dokter.png" alt=""><img src="../build/puppet_ibu.png" alt=""></div>
+<div class="foot">Pemeriksaan Kulit dan Panas · Instalasi Gizi</div>
+
+<script>
+'use strict';
+// paper icons in the style of the reminder film (Video Briefing Pekerja/site/pengingat/lib/pengingat.js)
+const INK = '#2b2b2b', RED = '#c8281e', GREEN = '#3f9d6b';
+const pf = body => `<g filter="url(#paper)">${body}</g>`;
+const at = (svg, x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${svg}</g>`;
+const IC = {
+  no: r => pf(`<circle r="${r}" fill="none" stroke="${RED}" stroke-width="${Math.max(16, r / 6) * .55}"/><path d="M${-r * .7},${-r * .7} L${r * .7},${r * .7}" stroke="${RED}" stroke-width="${Math.max(16, r / 6) * .55}" stroke-linecap="round"/>`),
+  shower: () => pf(`<path d="M70,-96 V-70 a26,26 0 0 1 -26,26 H6" stroke="#a6b3bb" stroke-width="16" fill="none" stroke-linecap="round"/>`)
+    + pf(`<path d="M-54,-30 a40,26 0 0 1 80,0 Z" fill="#7f8c95"/><rect x="-58" y="-32" width="88" height="12" rx="6" fill="#a6b3bb"/>`)
+    + pf([[-44, 4], [-22, 14], [0, 4], [22, 14], [-34, 46], [-10, 54], [12, 46]].map(([x, y]) => `<path d="M${x},${y} c0,0 -10,12 -10,18 a10,10 0 0 0 20,0 c0,-6 -10,-18 -10,-18 Z" fill="#4aa3d6"/>`).join('')),
+  clock: () => pf(`<circle r="40" fill="#fff"/><circle r="40" fill="none" stroke="#e0a02f" stroke-width="9"/>`) + pf(`<path d="M0,0 V-24 M0,0 L17,10" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`),
+  // a room door with a sign plate
+  door: () => pf(`<rect x="-46" y="-78" width="92" height="156" rx="6" fill="#9a7b58"/><rect x="-36" y="-68" width="72" height="66" rx="4" fill="#b08f69"/><rect x="-36" y="6" width="72" height="62" rx="4" fill="#b08f69"/>`)
+    + pf(`<circle cx="30" cy="4" r="7" fill="#e0a02f"/>`) + pf(`<rect x="-30" y="-96" width="60" height="22" rx="4" fill="${GREEN}"/>`),
+  // gift box (souvenir: pelembap) and a bread loaf (snack)
+  gift: () => pf(`<rect x="-50" y="-20" width="100" height="70" rx="6" fill="#f2a6c0"/><rect x="-56" y="-40" width="112" height="26" rx="6" fill="#e889ab"/>`)
+    + pf(`<rect x="-9" y="-40" width="18" height="90" fill="${GREEN}"/><path d="M0,-40 C-20,-70 -46,-56 -30,-42 Z M0,-40 C20,-70 46,-56 30,-42 Z" fill="${GREEN}"/>`),
+  bread: () => pf(`<path d="M-62,-4 C-66,-44 -26,-52 0,-48 C26,-52 66,-44 62,-4 L56,36 Q54,44 46,44 H-46 Q-54,44 -56,36 Z" fill="#d99a4e"/>`)
+    + pf(`<path d="M-52,-8 C-54,-36 -24,-42 0,-38 C24,-42 54,-36 52,-8 L48,32 H-48 Z" fill="#f3d39a"/>`)
+    + pf(`<path d="M-30,-30 q8,10 0,20 M0,-32 q8,10 0,20 M30,-30 q8,10 0,20" stroke="#d99a4e" stroke-width="6" fill="none" stroke-linecap="round"/>`),
+};
+const put = (id, html) => { document.getElementById(id).innerHTML = html; };
+put('iPlace', at(IC.door(), 0, 6, 1));
+put('iTime', at(IC.clock(), 0, 0, 1.7));
+put('iShower', at(IC.shower(), -6, -6, 1.25) + at(IC.no(100), -6, 4));
+put('iTreat', at(IC.gift(), -66, 10, 1.15) + at(IC.bread(), 72, 8, 1.15));
+</script>
+</body>
+</html>
