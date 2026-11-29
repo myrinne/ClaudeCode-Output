@@ -30,8 +30,13 @@ DAYS = [
      ['E7', 'E6', 'E5', 'E4', 'E3', 'E2', 'E1'] * 2 + ['G', 'E8', 'E4', 'E3', 'E2', 'E1', 'E4', 'E8']
      + ['E3', 'E2', 'E1', 'E4'] * 2 + ['E3', 'E2', 'E1']),
 ]
-BLOCKS = [('Blok A · 05.05–10.43 · Vidya', 0, 14), ('Blok B · 11.09–14.11 · Vidya, lalu asisten mulai 12.27', 14, 22),
-          ('Blok C · 14.37–18.57 · Asisten', 22, 33)]
+BLOCKS = [('Blok A · 05.05–10.43', 0, 14), ('Blok B · 11.09–14.11', 14, 22), ('Blok C · 14.37–18.57', 22, 33)]
+
+
+def add_min(t, n):
+    h, m = map(int, t.split('.'))
+    m += n
+    return f'{h + m // 60:02d}.{m % 60:02d}'
 COLS = [('Jam\nrencana', 1.5), ('Titik', 4.4), ('Jam\npasang', 1.4), ('Baca\nke-', 1.0), ('Jam\nbaca', 1.4),
         ('Ta\n°C', 1.5), ('RH\n%', 1.5), ('Tnwb\n°C', 1.5), ('Tg\n°C', 1.5), ('WBGT\nindoor °C', 1.8),
         ('PM2,5\nµg/m³', 1.6), ('Kondisi saat baca (centang)', 6.6), ('Paraf', 1.2)]
@@ -110,11 +115,12 @@ for di, (day, date, first, seq) in enumerate(DAYS):
     para(doc, f'LEMBAR CATAT WBGT DAN PM2,5 · {day.upper()} · {date}', 13, True, HEAD_FILL, 3)
     para(doc, 'Alat WBGT (merk/no. seri): ____________________   HT-9600 (no. seri): ____________________   '
               'Pasang pertama: 04.35 di ' + first + ', ekuilibrasi awal 30 menit (sampai 05.05)', 9, after=2)
-    para(doc, 'Sebelum mulai:  ☐ baterai penuh/cadangan   ☐ jam alat = jam HP   ☐ tampilan WBGT diset INDOOR   '
+    para(doc, 'Sebelum mulai:  ☐ baterai penuh/cadangan   ☐ tampilan WBGT diset INDOOR   '
               '☐ sumbu basah dibasahi air suling (bila alat memakai sumbu)   ☐ tripod setinggi perut pekerja (±1,1 m)   '
               '☐ alarm HP per jam baca', 9, after=2)
     para(doc, 'Tiap titik: ekuilibrasi 20 menit → 3 bacaan berselang 1 menit (catat semua kolom tiap bacaan) → pindah 3 menit. '
-              'Isi "Jam baca" dengan jam sebenarnya; bila terlambat atau dilewati, tulis alasannya di Kondisi.', 9, after=4)
+              'Jam pasang dan jam baca sudah terisi sesuai jadwal. Bila terlambat, coret dan tulis jam sebenarnya; '
+              'bila titik dilewati, tulis alasannya di Kondisi.', 9, after=4)
 
     def new_table(page_break):
         if page_break:
@@ -139,7 +145,7 @@ for di, (day, date, first, seq) in enumerate(DAYS):
             if i == a or on_page == 0:
                 r = tbl.add_row(); keep_together(r)
                 m = r.cells[0].merge(r.cells[-1])
-                label = bname + (' · serah terima alat setelah bacaan 12.01' if a == 14 else '')
+                label = bname
                 write(m, label if i == a else label + ' (lanjutan)', 9, True, HEAD_FILL, WD_ALIGN_PARAGRAPH.LEFT)
                 shade(m, BLOCK_FILL)
             on_page += 1
@@ -150,6 +156,7 @@ for di, (day, date, first, seq) in enumerate(DAYS):
                 for j, (_, w) in enumerate(COLS):
                     row.cells[j].width = Cm(w)
                 write(row.cells[3], str(k + 1), 8)
+                write(row.cells[4], add_min(times[i], k), 9)
                 if k < 2:
                     keep_next(row)
             # merge the per-slot cells over its 3 reading rows
@@ -159,6 +166,8 @@ for di, (day, date, first, seq) in enumerate(DAYS):
                     write(top, times[i], 10, True)
                 elif j == 1:
                     write(top, NAME[seq[i]], 8, True, None, WD_ALIGN_PARAGRAPH.LEFT)
+                elif j == 2:
+                    write(top, '04.35' if i == 0 else add_min(times[i], -21), 9)
                 elif j == 11:
                     write(top, '☐ kompor/api menyala    ☐ oven/steamer\n☐ AC menyala    ☐ kipas/exhaust\n'
                                '☐ pintu/jendela terbuka    ☐ ramai orang', 7.5, False, None, WD_ALIGN_PARAGRAPH.LEFT)
