@@ -35,9 +35,12 @@ DAYS = [
 # penerimaan (E7) kosong >= 10.30 -> slot itu ke gudang bahan kering; tambah ruang pengawas (seperti E8);
 # dapur susu (E3) kosong >= 18.00.
 DAY2_REV = ('Hari 2', 'Rabu, 2 Desember 2026', 'E1',
-            ['E1', 'E3', 'E2', 'E4', 'E5', 'E6', 'E7', 'E1', 'E3', 'E2', 'E4', 'E5', 'E6', 'G']
-            + ['E8', 'RP', 'E1', 'E3', 'E2', 'E4', 'RP', 'E8']
-            + ['E1', 'E3', 'E2', 'E4', 'E1', 'E3', 'E2', 'E4', 'E1', 'E2', 'E4'])
+            # A: E1-E4 2x, E5-E7 2x (2nd round E7 first so it stays before 10.30)
+            ['E1', 'E3', 'E2', 'E4', 'E5', 'E6', 'E7', 'E1', 'E3', 'E2', 'E4', 'E7', 'E5', 'E6']
+            # B: gudang 1x, E8 2x, pengawas 1x, E1-E4 1x
+            + ['G', 'E8', 'RP', 'E1', 'E3', 'E2', 'E4', 'E8']
+            # C: E1-E4 + pengawas 2x, one rest slot; E3 last read before 18.00
+            + ['E1', 'E3', 'E2', 'E4', 'RP', '-', 'E1', 'E3', 'E2', 'E4', 'RP'])
 if '--hari2' in __import__('sys').argv:
     DAYS = [DAY2_REV]
     OUT = OUT.with_name('Lembar Catat WBGT dan PM2.5 - Hari 2 (revisi 1 Des).docx')
@@ -162,6 +165,14 @@ for di, (day, date, first, seq) in enumerate(DAYS):
                 write(m, label if i == a else label + ' (lanjutan)', 9, True, HEAD_FILL, WD_ALIGN_PARAGRAPH.LEFT)
                 shade(m, BLOCK_FILL)
             on_page += 1
+            if seq[i] == '-':  # rest slot: no reading, next point is installed as usual
+                r = tbl.add_row(); keep_together(r)
+                write(r.cells[0], times[i], 10, True); shade(r.cells[0], SLOT_FILL)
+                m = r.cells[1].merge(r.cells[-1])
+                write(m, 'ISTIRAHAT · tidak ada pembacaan (pasang titik berikutnya '
+                      + add_min(times[i + 1], -21) + ')', 9, True, None, WD_ALIGN_PARAGRAPH.LEFT)
+                shade(m, SLOT_FILL)
+                continue
             rows = [tbl.add_row() for _ in range(3)]
             for k, row in enumerate(rows):
                 keep_together(row)
