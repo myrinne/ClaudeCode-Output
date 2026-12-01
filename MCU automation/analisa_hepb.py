@@ -225,9 +225,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=str(OUT_DEFAULT))
     ap.add_argument("--hasil", default=str(HASIL_DEFAULT))
+    ap.add_argument("--dari", type=int, default=200, help="No pegawai pertama yang dimasukkan")
+    ap.add_argument("--sampai", type=int, default=300, help="No pegawai terakhir yang dimasukkan")
     a = ap.parse_args()
 
     data = [json.loads(p.read_text(encoding="utf-8")) for p in Path(a.data).glob("*.json")]
+    data = [d for d in data if a.dari <= d["no"] <= a.sampai]
     data.sort(key=lambda d: d["no"])
     hasil = [(d, analisa(d)) for d in data]
 
