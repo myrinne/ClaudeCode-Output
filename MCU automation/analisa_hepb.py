@@ -75,7 +75,7 @@ def angka_antihbs(hasil):
 
 def status_hbsag(hasil):
     s = str(hasil or "").lower()
-    if not s.strip():
+    if s.strip() in ("", "*", "-"):  # '*' = spesimen tidak sesuai (pemeriksaan batal)
         return None
     if "non" in s or "negatif" in s:
         return "non-reaktif"
@@ -177,6 +177,12 @@ def analisa(d):
                 kat = KAT_TDS
                 catatan.append("Tidak ada anti-HBs dalam jendela pasca vaksin terakhir "
                                f"({th_akhir}-{th_akhir + 1})")
+            elif all(r["tanggal"].year == th_akhir for r in jendela):
+                # Satu-satunya hasil dalam jendela ada di tahun yang sama dgn
+                # vaksin terakhir -> bisa saja diperiksa SEBELUM dosis itu.
+                catatan.append(f"Hasil dalam jendela hanya di {th_akhir} (tahun yang sama dgn vaksin "
+                               "terakhir) -- bisa jadi diperiksa sebelum dosis; cek manual")
+                kat = KAT_NR2 if total >= 6 else KAT_NR1 if total >= 3 else KAT_SERI_KURANG
             elif total >= 6:
                 kat = KAT_NR2
             elif total >= 3:
