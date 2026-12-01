@@ -15,7 +15,8 @@ OUT = Path(__file__).resolve().parent / 'Lembar Catat WBGT dan PM2.5 - Hari H.do
 NAME = {'E1': 'E1 Masak utama (ruang besar, titik 1)', 'E2': 'E2 Masak selingan (ruang besar, titik 2)',
         'E3': 'E3 Dapur susu/enteral', 'E4': 'E4 Pemorsian, penyajian, pencucian (ruang besar, titik 3)',
         'E5': 'E5 Persiapan sayur', 'E6': 'E6 Persiapan daging', 'E7': 'E7 Penerimaan bahan',
-        'E8': 'E8 Administrasi gizi', 'G': 'Gudang bahan kering (tambahan)'}
+        'E8': 'E8 Administrasi gizi', 'G': 'Gudang bahan kering (tambahan)',
+        'RP': 'Ruang pengawas (tambahan)'}
 times = []
 h, m = 5, 5
 for _ in range(33):
@@ -30,6 +31,17 @@ DAYS = [
      ['E7', 'E6', 'E5', 'E4', 'E3', 'E2', 'E1'] * 2 + ['G', 'E8', 'E4', 'E3', 'E2', 'E1', 'E4', 'E8']
      + ['E3', 'E2', 'E1', 'E4'] * 2 + ['E3', 'E2', 'E1']),
 ]
+# Revisi Hari 2 (1 Des 2026, setelah Hari 1): E5-E7 baru mulai ±06.00, jadi E1 -> E3 -> E2 -> E4 dulu;
+# penerimaan (E7) kosong >= 10.30 -> slot itu ke gudang bahan kering; tambah ruang pengawas (seperti E8);
+# dapur susu (E3) kosong >= 18.00.
+DAY2_REV = ('Hari 2', 'Rabu, 2 Desember 2026', 'E1',
+            ['E1', 'E3', 'E2', 'E4', 'E5', 'E6', 'E7', 'E1', 'E3', 'E2', 'E4', 'E5', 'E6', 'G']
+            + ['E8', 'RP', 'E1', 'E3', 'E2', 'E4', 'RP', 'E8']
+            + ['E1', 'E3', 'E2', 'E4', 'E1', 'E3', 'E2', 'E4', 'E1', 'E2', 'E4'])
+if '--hari2' in __import__('sys').argv:
+    DAYS = [DAY2_REV]
+    OUT = OUT.with_name('Lembar Catat WBGT dan PM2.5 - Hari 2 (revisi 1 Des).docx')
+assert all(len(d[3]) == 33 for d in DAYS)
 BLOCKS = [('Blok A · 05.05–10.43', 0, 14), ('Blok B · 11.09–14.11', 14, 22), ('Blok C · 14.37–18.57', 22, 33)]
 
 
@@ -106,7 +118,8 @@ for side in ('left_margin', 'right_margin'):
     setattr(sec, side, Cm(1.0))
 sec.top_margin, sec.bottom_margin = Cm(1.0), Cm(1.0)
 fp = sec.footer.paragraphs[0]
-fp.text = 'Lembar catat WBGT dan PM2,5 · Pemeriksaan Kulit dan Panas, Instalasi Gizi RSCM · jadwal sesuai Jadwal hari H (revisi 29 Nov 2026)'
+fp.text = ('Lembar catat WBGT dan PM2,5 · Pemeriksaan Kulit dan Panas, Instalasi Gizi RSCM · jadwal sesuai Jadwal hari H '
+           + ('(Hari 2 revisi 1 Des 2026)' if len(DAYS) == 1 else '(revisi 29 Nov 2026)'))
 fp.runs[0].font.size = Pt(7); fp.runs[0].font.color.rgb = RGBColor(0x80, 0x80, 0x80)
 
 for di, (day, date, first, seq) in enumerate(DAYS):
