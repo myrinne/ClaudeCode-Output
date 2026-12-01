@@ -36,7 +36,7 @@ import openpyxl
 from playwright.async_api import async_playwright
 
 from fase0_buka_pasien import (
-    sambung, cari_pasien, render_form_klinis, parse_tanggal_id,
+    sambung, cari_pasien, parse_tanggal_id,
     URL_DAFTAR_KUNJUNGAN_LENGKAP,
 )
 from fase1_baca import buka_tab_kesimpulan
@@ -124,6 +124,44 @@ async def baca_hbs_di_form(frame):
     }''')
 
 
+async def render_form_cepat(page, mpi_pid, adm_id):
+    """Seperti fase0.render_form_klinis, tapi sub-visit langsung dilewati.
+
+    Kunjungan berlabel 'MCU Pegawai' yang sebenarnya sub-visit (mis. 'Vaksin
+    Hepatitis B Bulan Ke 6') tidak pernah punya link 'Medical Check Up
+    Pegawai'; form MCU asli punya link itu sejak detik pertama, lalu isi
+    form-nya baru ter-render ~8 detik kemudian (dicek 2026-12-01, NRM
+    394-17-01 adm 25 vs 26). Jadi: tunggu link itu maks 4 detik; kalau tidak
+    ada -> sub-visit, lewati (dulu menunggu 20 detik penuh per sub-visit).
+    Return (ok, label_kunjungan)."""
+    url = (f"http://ehr.rscm.co.id/ehr/index.php?XP_formmedicalpegawai_menu=0"
+           f"&patient_id={mpi_pid}&admission_id={adm_id}")
+    await page.goto(url)
+    await asyncio.sleep(1.5)
+    if "FORMULIR MEDICAL CHECK UP" not in await page.inner_text("body"):
+        return False, ["(bukan FORMULIR MEDICAL CHECK UP)"]
+
+    async def label_xlnk():
+        return await page.evaluate('''() => Array.from(document.querySelectorAll('span.xlnk'))
+            .map(s => s.textContent.trim()).filter(Boolean)''')
+
+    tab = None
+    for _ in range(4):
+        tab = await page.query_selector('span.xlnk:has-text("Medical Check Up Pegawai")')
+        if tab:
+            break
+        await asyncio.sleep(1)
+    if tab is None:
+        label = [x for x in await label_xlnk() if x not in ("Medical Check Up", "Hospital Admission")]
+        return False, label
+    await tab.click()
+    for _ in range(20):
+        await asyncio.sleep(1)
+        if "Tanda Vital" in await label_xlnk():
+            return True, []
+    return False, ["(form MCU tidak selesai ter-render dalam 20 detik)"]
+
+
 def tanggal_panel(panel):
     """'LAB123 : 01-09-2026 08:00 : IMUNOSEROLOGI' -> '2026-09-01' kalau bisa."""
     m = re.search(r'(\d{1,2})[-/](\d{1,2})[-/](\d{4})', panel)
@@ -168,8 +206,9 @@ async def proses_nrm(page, peg):
     for k in mcu:
         entri = {"tanggal_kunjungan": k["tanggal"], "adm_id": k["adm_id"],
                  "form_ok": False, "hbs": []}
-        ok, _ = await render_form_klinis(page, mpi_pid, k["adm_id"])
+        ok, label = await render_form_cepat(page, mpi_pid, k["adm_id"])
         entri["form_ok"] = ok
+        entri["label_kunjungan"] = label
         if ok:
             frame = await buka_tab_kesimpulan(page)
             entri["hbs"] = await baca_hbs_di_form(frame)
