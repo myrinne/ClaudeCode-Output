@@ -186,9 +186,21 @@ def tanggal_panel(panel):
     return None
 
 
-async def proses_nrm(page, peg):
+def tahun_vaksin(peg):
+    return sorted(int(t) for t in (peg.get("vaksin_per_tahun") or {}))
+
+
+async def proses_nrm(page, peg, pasca_vaksin=False):
+    """pasca_vaksin (dr. Vidya 2026-12-03, demi kecepatan): pegawai tanpa
+    vaksin di Excel tidak dibuka di EHR sama sekali; yang ada vaksinnya hanya
+    dibuka MCU-nya dari tahun vaksin pertama s.d. tahun vaksin terakhir + 1."""
     hasil = {**peg, "waktu_baca": datetime.now().isoformat(timespec="seconds"),
-             "status": None, "detail": "", "kunjungan": [], "mcu": []}
+             "status": None, "detail": "", "kunjungan": [], "mcu": [],
+             "mode": "pasca_vaksin" if pasca_vaksin else "lengkap"}
+    th = tahun_vaksin(peg)
+    if pasca_vaksin and not th:
+        hasil.update(status="ok", detail="Tanpa riwayat vaksin di Excel -- EHR tidak dibuka (mode pasca-vaksin).")
+        return hasil
     mpi_pid, nama_ehr, err = await cari_pasien(page, peg["nrm"])
     if err:
         hasil.update(status="gagal", detail=err)
@@ -202,6 +214,14 @@ async def proses_nrm(page, peg):
     if not mcu:
         hasil.update(status="gagal", detail="Tidak ada kunjungan MCU Pegawai/Medical Check Up.")
         return hasil
+    if pasca_vaksin:
+        def tahun_kunj(k):
+            dt = parse_tanggal_id(k["tanggal"])
+            return dt.year if dt else None
+        mcu = [k for k in mcu if tahun_kunj(k) is not None and th[0] <= tahun_kunj(k) <= th[-1] + 1]
+        if not mcu:
+            hasil.update(status="ok", detail=f"Tidak ada kunjungan MCU di {th[0]}-{th[-1] + 1}.")
+            return hasil
 
     for k in mcu:
         entri = {"tanggal_kunjungan": k["tanggal"], "adm_id": k["adm_id"],
@@ -234,6 +254,8 @@ async def main():
     ap.add_argument("--sampai", type=int, default=300)
     ap.add_argument("--maks", type=int, default=None, help="batasi jumlah pegawai (uji coba)")
     ap.add_argument("--ulang", nargs="*", default=[], help="NRM yang dibaca ulang walau sudah ada JSON")
+    ap.add_argument("--pasca-vaksin", action="store_true",
+                    help="lebih cepat: lewati pegawai tanpa vaksin, buka MCU tahun vaksin s.d. +1 saja")
     a = ap.parse_args()
 
     out = Path(a.out)
@@ -255,7 +277,7 @@ async def main():
         for i, peg in enumerate(pegawai, 1):
             print(f"[{i}/{len(pegawai)}] No {peg['no']} {peg['nrm']} ...", end=" ", flush=True)
             try:
-                h = await proses_nrm(page, peg)
+                h = await proses_nrm(page, peg, a.pasca_vaksin)
             except Exception as e:
                 h = {**peg, "status": "gagal", "detail": f"Exception: {e}", "mcu": [], "kunjungan": []}
             (out / nama_file(peg["nrm"])).write_text(
