@@ -33,7 +33,7 @@ from cek_hepb import MANDIRI, OUT_DEFAULT
 from fase0_buka_pasien import BULAN_ID
 
 AMBANG = 10.0
-HASIL_DEFAULT = MANDIRI / "Hasil Crosscheck Hep B No 200-300.xlsx"
+HASIL_DEFAULT = OUT_DEFAULT / "Hasil Crosscheck Hep B No 200-300.xlsx"
 
 KAT_HBSAG = "HBsAg reaktif (infeksi, bukan soal vaksin)"
 KAT_RESPONDER = "Responder (pernah >=10 pasca-vaksin)"
