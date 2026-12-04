@@ -43,8 +43,9 @@ from fase1_baca import buka_tab_kesimpulan
 
 MANDIRI = Path(r"C:\Users\vidya\OneDrive\Documents\PPDS Okupasi\Bahan Kuliah"
                r"\Kuliah Prodi Semester 4-6 - Stase Industri\Mandiri")
-EXCEL_DEFAULT = MANDIRI / "Crosscheck Hep B 200-300.xlsx"
 OUT_DEFAULT = MANDIRI / "Crosscheck HepB - data EHR"
+# Excel input & hasil dipindah dr. Vidya ke folder data (2026-12-04)
+EXCEL_DEFAULT = OUT_DEFAULT / "Crosscheck Hep B 200-300.xlsx"
 
 KOLOM_TAHUN_VAKSIN = {12: 2020, 13: 2021, 14: 2022, 15: 2023, 16: 2024, 17: 2025}
 
