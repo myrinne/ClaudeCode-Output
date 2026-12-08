@@ -214,14 +214,18 @@ ATURAN_REKOMENDASI = [
     ("HBsAg reaktif", "Tidak divaksin dulu: ulang HBsAg, rujuk Sp.PD-KGEH",
      "HBsAg reaktif = sudah terpapar virus Hepatitis B; vaksin tidak bermanfaat (aturan MCU RSCM)."),
     ("Responder (pernah >=10 pasca-vaksin)", "Booster 1x",
-     "Pernah anti-HBs >=10 setelah vaksin = sudah terbukti responder; titer boleh turun, memori imun tetap. "
-     "Menurut ACIP/CDC booster tidak wajib; Booster 1x mengikuti praktik program RSCM."),
+     "Pernah anti-HBs >=10 setelah vaksin = sudah terbukti responder. Titer boleh turun <10 (non-reaktif), "
+     "tetapi memori imun tetap: saat terpajan anti-HBs naik cepat (respons anamnestik). ACIP/CDC tidak "
+     "mewajibkan booster rutin pada nakes imunokompeten (kecuali hemodialisis/imunokompromais); "
+     "Booster 1x tetap diberikan sesuai program RSCM (keputusan dr. Vidya 2026-12-08)."),
     ("Tanpa riwayat vaksin, pernah anti-HBs >=10", "Booster 1x",
      "Kekebalan pernah terbentuk (vaksin lama tidak tercatat / infeksi lampau) -> cukup booster."),
     ("Tanpa riwayat vaksin, anti-HBs selalu <10", "Vaksinasi 3x (0-1-6 bulan)",
      "Belum pernah terbukti kebal dan tidak ada riwayat vaksin -> seri primer lengkap."),
-    ("Seri belum lengkap (<3 dosis tercatat)", "Lengkapi sisa dosis seri (3 - dosis tercatat)",
-     "ACIP: seri yang terputus dilanjutkan, tidak diulang dari awal; cek anti-HBs 1-2 bln setelah dosis terakhir."),
+    ("Seri belum lengkap (<3 dosis tercatat)",
+     "Booster 1x dulu, cek anti-HBs 1-2 bln; bila <10 lengkapi seri",
+     "Keputusan dr. Vidya 2026-12-08: booster 1x dulu. Bila setelahnya anti-HBs >=10 = responder; bila <10, "
+     "lengkapi sisa dosis (ACIP: seri yang terputus dilanjutkan, tidak diulang dari awal)."),
     ("Curiga non-responder - gagal 1 seri", "Ulang 1 seri (3x), cek anti-HBs 1-2 bln setelah dosis ke-3",
      ">=3 dosis tetapi anti-HBs pasca-vaksin <10 -> beri seri kedua sebelum dinyatakan non-responder."),
     ("Curiga non-responder - gagal >=2 seri", "Non-responder: hentikan vaksinasi; cek HBsAg + anti-HBc; "
@@ -269,8 +273,7 @@ def rekomendasi(kat, ahbs, hbsag, vaksin, total, pos):
     for r in pasca:
         kunci[id(r)] = ORANYE if kat == KAT_TDS else MERAH
     if kat == KAT_SERI_KURANG:
-        sisa = max(3 - total, 1)
-        return (f"Lengkapi seri: {sisa}x lagi, cek anti-HBs 1-2 bln sesudahnya", f"{sisa}x",
+        return (ATURAN_REKOMENDASI[4][1], "1x",
                 f"Baru {total} dosis tercatat; anti-HBs pasca-vaksin <10 ({daftar(pasca) or '-'})", kunci)
     if kat == KAT_NR1:
         return (ATURAN_REKOMENDASI[5][1], "3x",
