@@ -198,10 +198,115 @@ def analisa(d):
         # dr. Vidya tidak perlu rinciannya, cukup jumlah.
         catatan.append(f"{len(mcu_tanpa_form)} kunjungan berlabel MCU tanpa form MCU (dilewati)")
 
+    rek, kode, dasar, kunci = rekomendasi(kat, ahbs, hbsag, vaksin, total, pos)
     return {"lab": lab, "per_vaksin": per_vaksin, "kategori": kat, "catatan": catatan,
             "total_dosis": total, "vaksin": vaksin,
+            "rekomendasi": rek, "kode": kode, "dasar": dasar, "kunci": kunci,
             "maks_pasca": max((r["nilai"] for r in ahbs
                                if vaksin and r["tanggal"] and r["tanggal"].year >= min(vaksin)), default=None)}
+
+
+# Warna penanda hasil kunci (dr. Vidya 2026-12-08: "highlight hasil yang menunjukkan
+# mengapa rekomendasi 3x / 1x / non-responder").
+HIJAU, MERAH, ORANYE = "00843A", "C00000", "C65911"
+
+ATURAN_REKOMENDASI = [
+    ("HBsAg reaktif", "Tidak divaksin dulu: ulang HBsAg, rujuk Sp.PD-KGEH",
+     "HBsAg reaktif = sudah terpapar virus Hepatitis B; vaksin tidak bermanfaat (aturan MCU RSCM)."),
+    ("Responder (pernah >=10 pasca-vaksin)", "Booster 1x",
+     "Pernah anti-HBs >=10 setelah vaksin = sudah terbukti responder; titer boleh turun, memori imun tetap. "
+     "Menurut ACIP/CDC booster tidak wajib; Booster 1x mengikuti praktik program RSCM."),
+    ("Tanpa riwayat vaksin, pernah anti-HBs >=10", "Booster 1x",
+     "Kekebalan pernah terbentuk (vaksin lama tidak tercatat / infeksi lampau) -> cukup booster."),
+    ("Tanpa riwayat vaksin, anti-HBs selalu <10", "Vaksinasi 3x (0-1-6 bulan)",
+     "Belum pernah terbukti kebal dan tidak ada riwayat vaksin -> seri primer lengkap."),
+    ("Seri belum lengkap (<3 dosis tercatat)", "Lengkapi sisa dosis seri (3 - dosis tercatat)",
+     "ACIP: seri yang terputus dilanjutkan, tidak diulang dari awal; cek anti-HBs 1-2 bln setelah dosis terakhir."),
+    ("Curiga non-responder - gagal 1 seri", "Ulang 1 seri (3x), cek anti-HBs 1-2 bln setelah dosis ke-3",
+     ">=3 dosis tetapi anti-HBs pasca-vaksin <10 -> beri seri kedua sebelum dinyatakan non-responder."),
+    ("Curiga non-responder - gagal >=2 seri", "Non-responder: hentikan vaksinasi; cek HBsAg + anti-HBc; "
+     "edukasi PEP (HBIG) bila terpajan",
+     ">=6 dosis (2 seri) dan anti-HBs pasca-vaksin tidak pernah >=10 -> non-responder (ACIP)."),
+    ("Tidak dapat disimpulkan", "Booster 1x (challenge dose), cek anti-HBs 1-2 bln; bila <10 lanjut 2 dosis",
+     "Pernah vaksin tetapi tidak ada MCU di tahun vaksin/tahun berikutnya: anti-HBs <10 sekarang belum bisa "
+     "membedakan titer yang turun (responder) dari non-respons. Satu dosis lalu cek ulang memisahkan keduanya."),
+]
+
+
+def rekomendasi(kat, ahbs, hbsag, vaksin, total, pos):
+    """Return (rekomendasi, kode 3x/1x/.., dasar dengan nilai kunci, kunci {id(hasil): warna})."""
+    kunci = {}
+    daftar = lambda rs: ", ".join(f"{r['tanggal'] or '?'}: {r['teks']}" for r in rs)
+    pasca = [r for r in ahbs if vaksin and r["tanggal"] and r["tanggal"].year >= min(vaksin)]
+    if kat == KAT_GAGAL:
+        return "-", "-", "Data EHR gagal dibaca", kunci
+    if kat == KAT_HBSAG:
+        reaktif = [r for r in hbsag if status_hbsag(r["teks"]) == "REAKTIF"]
+        for r in reaktif:
+            kunci[id(r)] = MERAH
+        lain = [r for r in hbsag if status_hbsag(r["teks"]) == "non-reaktif"]
+        ekor = f"; {len(lain)} hasil lain non-reaktif -> konfirmasi ulang" if lain else ""
+        return (ATURAN_REKOMENDASI[0][1], "Rujuk", f"HBsAg REAKTIF ({daftar(reaktif)}){ekor}", kunci)
+    if kat == KAT_TANPA_VAKSIN:
+        positif = [r for r in ahbs if pos(r)]
+        if positif:
+            for r in positif:
+                kunci[id(r)] = HIJAU
+            return (ATURAN_REKOMENDASI[2][1], "1x",
+                    f"Tanpa riwayat vaksin di data, tetapi pernah anti-HBs >=10 ({daftar(positif)})", kunci)
+        if not ahbs:
+            return ATURAN_REKOMENDASI[3][1], "3x", "Tanpa riwayat vaksin; anti-HBs belum pernah diperiksa", kunci
+        kunci[id(ahbs[-1])] = MERAH
+        return (ATURAN_REKOMENDASI[3][1], "3x",
+                f"Tanpa riwayat vaksin; anti-HBs selalu <10 (terakhir {daftar(ahbs[-1:])})", kunci)
+    if kat == KAT_RESPONDER:
+        positif = [r for r in pasca if pos(r)]
+        for r in positif:
+            kunci[id(r)] = HIJAU
+        akhir = f"; titer terakhir {daftar(ahbs[-1:])}" if ahbs and not pos(ahbs[-1]) else ""
+        return (ATURAN_REKOMENDASI[1][1], "1x",
+                f"Pernah >=10 setelah vaksin ({daftar(positif)}) -> responder{akhir}", kunci)
+    for r in pasca:
+        kunci[id(r)] = ORANYE if kat == KAT_TDS else MERAH
+    if kat == KAT_SERI_KURANG:
+        sisa = max(3 - total, 1)
+        return (f"Lengkapi seri: {sisa}x lagi, cek anti-HBs 1-2 bln sesudahnya", f"{sisa}x",
+                f"Baru {total} dosis tercatat; anti-HBs pasca-vaksin <10 ({daftar(pasca) or '-'})", kunci)
+    if kat == KAT_NR1:
+        return (ATURAN_REKOMENDASI[5][1], "3x",
+                f"{total} dosis (1 seri); anti-HBs pasca-vaksin tidak pernah >=10 ({daftar(pasca)})", kunci)
+    if kat == KAT_NR2:
+        return (ATURAN_REKOMENDASI[6][1], "Stop",
+                f"{total} dosis (>=2 seri); anti-HBs pasca-vaksin tidak pernah >=10 ({daftar(pasca)})", kunci)
+    # KAT_TDS
+    if not pasca and ahbs:
+        kunci[id(ahbs[-1])] = ORANYE
+    return (ATURAN_REKOMENDASI[7][1], "1x",
+            f"{total} dosis, tidak ada MCU di tahun vaksin/tahun berikutnya; anti-HBs "
+            f"{daftar(pasca or ahbs[-1:]) or 'belum ada'} (<10)", kunci)
+
+
+def sama_dengan_excel(kode, rek_excel):
+    """Bandingkan kode rekomendasi crosscheck dengan kolom Rekomendasi Excel input."""
+    x = str(rek_excel or "").lower()
+    excel = "1x" if ("booster" in x or "1x" in x) else "3x" if "3x" in x else None
+    if excel is None or kode == "-":
+        return "-"
+    return "Ya" if kode == excel else "TIDAK"
+
+
+def riwayat_kaya(rs, kunci):
+    """Riwayat hasil sebagai rich text: hasil kunci tebal berwarna, sisanya biasa."""
+    from openpyxl.cell.rich_text import CellRichText, TextBlock
+    from openpyxl.cell.text import InlineFont
+    if not rs:
+        return "-"
+    bagian = []
+    for i, r in enumerate(rs):
+        teks = fmt_ahbs(r) + ("\n" if i < len(rs) - 1 else "")
+        warna = kunci.get(id(r))
+        bagian.append(TextBlock(InlineFont(b=True, color=warna), teks) if warna else teks)
+    return CellRichText(*bagian) if any(not isinstance(b, str) for b in bagian) else "".join(bagian)
 
 
 def tulis_sheet(ws, header, baris, lebar):
@@ -239,24 +344,48 @@ def main():
     ws.title = "Ringkasan"
     baris = []
     for d, h in hasil:
-        ahbs_tl = "\n".join(fmt_ahbs(r) for r in h["lab"] if r["jenis"] == "Anti-HBs") or "-"
-        hbsag_tl = "\n".join(fmt_ahbs(r) for r in h["lab"] if r["jenis"] == "HBsAg") or "-"
+        ahbs_tl = riwayat_kaya([r for r in h["lab"] if r["jenis"] == "Anti-HBs"], h["kunci"])
+        hbsag_tl = riwayat_kaya([r for r in h["lab"] if r["jenis"] == "HBsAg"], h["kunci"])
         baris.append([
             d["no"], d["nama"], d["nrm"],
             ", ".join(f"{t}: {n}x" for t, n in sorted(h["vaksin"].items())) or "-",
             h["total_dosis"] or 0,
-            ahbs_tl, hbsag_tl, h["maks_pasca"], h["kategori"], "\n".join(h["catatan"]),
-            d.get("rekomendasi_excel"),
+            ahbs_tl, hbsag_tl, h["maks_pasca"], h["kategori"],
+            h["rekomendasi"], h["dasar"], d.get("rekomendasi_excel"),
+            sama_dengan_excel(h["kode"], d.get("rekomendasi_excel")),
+            "\n".join(h["catatan"]),
         ])
     tulis_sheet(ws, ["No", "Nama", "MRN", "Vaksin per tahun (Excel)", "Total dosis",
-                     "Riwayat Anti-HBs (tanggal: hasil)",
+                     "Riwayat Anti-HBs (tanggal: hasil) - hasil kunci berwarna",
                      "Riwayat HBsAg", "Anti-HBs tertinggi pasca-vaksin", "Kategori",
-                     "Catatan", "Rekomendasi (Excel)"],
-                baris, [6, 30, 12, 22, 8, 30, 26, 12, 34, 45, 14])
+                     "Rekomendasi (crosscheck)", "Dasar rekomendasi (hasil kunci)",
+                     "Rekomendasi (Excel)", "Sesuai Excel?", "Catatan"],
+                baris, [6, 28, 12, 20, 7, 30, 24, 10, 30, 34, 48, 12, 9, 40])
     for row in ws.iter_rows(min_row=2):
         warna = WARNA.get(row[8].value)
         if warna:
             row[8].fill = PatternFill("solid", fgColor=warna)
+            row[9].fill = PatternFill("solid", fgColor=warna)
+        if row[12].value == "TIDAK":
+            row[12].fill = PatternFill("solid", fgColor="F8CBAD")
+            row[12].font = Font(bold=True)
+
+    wsA = wb.create_sheet("Aturan Rekomendasi", 1)
+    tulis_sheet(wsA, ["Kondisi", "Rekomendasi", "Alasan"],
+                [list(a) for a in ATURAN_REKOMENDASI], [38, 48, 90])
+    wsA.append([])
+    wsA.append(["Penanda warna di kolom Riwayat Anti-HBs / HBsAg:"])
+    for teks, warna in (("Hijau tebal = hasil >=10 yang membuktikan respons", HIJAU),
+                        ("Merah tebal = hasil pasca-vaksin <10 (bukti tidak merespons) atau HBsAg reaktif", MERAH),
+                        ("Oranye tebal = hasil <10 di luar jendela pasca-vaksin (belum bisa disimpulkan)", ORANYE)):
+        wsA.append([teks])
+        wsA.cell(wsA.max_row, 1).font = Font(bold=True, color=warna)
+    wsA.append([])
+    wsA.append(["'Rekomendasi (Excel)' berasal dari Excel input, bukan dari crosscheck. "
+                "'Sesuai Excel?' = TIDAK menandai baris yang rekomendasinya berbeda."])
+    wsA.append(["Rujukan: ACIP/CDC, Immunization of Health-Care Personnel (MMWR 2013;62 RR-10) dan "
+                "rekomendasi vaksinasi Hepatitis B ACIP 2018 (MMWR 2018;67 RR-1). Tahun vaksin dari Excel; "
+                "jendela pasca-vaksin = tahun vaksin / tahun berikutnya; ambang respons anti-HBs >=10 mIU/mL."])
 
     ws2 = wb.create_sheet("Per Vaksinasi")
     baris = [[d["no"], d["nama"], d["nrm"], v["tahun"], v["dosis"],
