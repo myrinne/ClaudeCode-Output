@@ -7,7 +7,7 @@ param(
     [switch]$Remove
 )
 $ErrorActionPreference = 'Stop'
-$names = 'Daily Recap - 20.00', 'Daily Recap - Reminders'
+$names = 'Daily Recap - 20.00', 'Daily Recap - Reminders', 'Daily Recap - Morning brief'
 if ($Remove) {
     foreach ($n in $names) { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue }
     'Removed.'; return
@@ -40,6 +40,15 @@ $s2 = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries 
       -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $names[1] -Action $a2 -Trigger @($t2a, $t2b) -Settings $s2 -Principal $principal `
     -Description 'Daily Recap: Windows toasts for due reminders (evening before 20:00, morning 07:00)' -Force | Out-Null
+
+# 3. Morning brief at 07:00 (or as soon as the laptop is on); runs once per day.
+$briefArgs = "`"$script`" brief" + $(if ($Mode -eq 'dryrun') { ' --dry-run' } else { '' })
+$a3 = New-ScheduledTaskAction -Execute $pythonw -Argument $briefArgs -WorkingDirectory $PSScriptRoot
+$t3 = New-ScheduledTaskTrigger -Daily -At '07:00'
+$s3 = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+      -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName $names[2] -Action $a3 -Trigger $t3 -Settings $s3 -Principal $principal `
+    -Description "Daily Recap ($Mode): morning brief from Calendar, Gmail, Drive and vault" -Force | Out-Null
 
 foreach ($n in $names) {
     $i = Get-ScheduledTaskInfo -TaskName $n

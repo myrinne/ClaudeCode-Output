@@ -20,19 +20,24 @@ Every evening at 20.00 (or as soon as the laptop is on, if it was off at 20.00) 
 
 Patient privacy: the recap uses counts for clinical batches, never patient full names or NRM. Digests, plans, logs, backups and reminders stay in `%LOCALAPPDATA%\DailyRecap` (never in this public repo).
 
+## Morning brief (07.00)
+
+Every morning (or as soon as the laptop is on) Claude checks **Google Calendar** (next 14 days), **Gmail** (last 2 days, plus a search for each thing you are waiting for), **Google Drive** (files changed in the last 2 days) and your recent daily notes. It writes two short paragraphs in a **## Morning brief** section at the top of today's daily note, with clickable links (📧 email, 📅 event, 📄 Drive file, 🗒 vault note), deadline countdowns, what is still missing, and up to 3 tasks Claude can do for you today. A Windows notification shows the most important point; click it to open the note in Obsidian. Claude only reads these services; it sends and changes nothing there.
+
 ## Everyday use
 
 | Want to | Do |
 |---|---|
 | Recap a day now (writes to vault) | `python daily_recap.py run --date 2026-12-13` |
 | Preview only (writes nothing to vault) | `python daily_recap.py run --date 2026-12-13 --dry-run` → `%LOCALAPPDATA%\DailyRecap\preview\` |
+| Morning brief now | `python daily_recap.py brief --force` (preview: add `--dry-run`) |
 | See the raw digest | `python daily_recap.py collect --date 2026-12-13` |
 | Switch nightly task to live / preview | `powershell -ExecutionPolicy Bypass -File install_tasks.ps1 -Mode live` (or `-Mode dryrun`) |
 | Turn it off | `powershell -ExecutionPolicy Bypass -File install_tasks.ps1 -Remove` |
 | Check what happened | `%LOCALAPPDATA%\DailyRecap\logs\YYYY-MM.log` |
 | Undo a vault change | copy the file back from `%LOCALAPPDATA%\DailyRecap\backups\<date>\` |
 
-Scheduled tasks (Task Scheduler, run only while you are logged in): **Daily Recap - 20.00** and **Daily Recap - Reminders**.
+Scheduled tasks (Task Scheduler, run only while you are logged in): **Daily Recap - 20.00**, **Daily Recap - Morning brief** (07.00) and **Daily Recap - Reminders**.
 
 ## Behaviour details
 
@@ -48,6 +53,7 @@ Scheduled tasks (Task Scheduler, run only while you are logged in): **Daily Reca
 |---|---|
 | `daily_recap.py` | everything: collect, call Claude, write notes, reminders, notifications |
 | `recap_prompt.md` | instructions Claude follows when making the plan (edit to change style/rules) |
+| `brief_prompt.md` | instructions for the morning brief (style, sources, links) |
 | `calendar_prompt.md` | instructions for creating Google Calendar events |
 | `install_tasks.ps1` | registers/removes the two scheduled tasks |
 
