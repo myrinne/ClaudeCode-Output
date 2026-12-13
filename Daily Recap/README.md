@@ -24,6 +24,15 @@ Patient privacy: the recap uses counts for clinical batches, never patient full 
 
 Every morning (or as soon as the laptop is on) Claude checks **Google Calendar** (next 14 days), **Gmail** (last 2 days, plus a search for each thing you are waiting for), **Google Drive** (files changed in the last 2 days) and your recent daily notes. It writes two short paragraphs in a **## Morning brief** section at the top of today's daily note, with clickable links (📧 email, 📅 event, 📄 Drive file, 🗒 vault note), deadline countdowns, what is still missing, and up to 3 tasks Claude can do for you today. A Windows notification shows the most important point; click it to open the note in Obsidian. Claude only reads these services; it sends and changes nothing there.
 
+## Recurring reminders (rules)
+
+`%LOCALAPPDATA%\DailyRecap\rules.json` holds recurring reminders that the Reminders task checks every 30 minutes (each fires at most once a day, from its `hour`). Two kinds:
+
+- `weekly_pptx_check`: on one weekday, counts the slides in a pptx and only asks when the slide for the current week is still missing (used for the stase mandiri weekly report: Wednesday 09.00).
+- `daily_until`: every day from `from` to `until` (used for the final stase report countdown).
+
+The morning brief also reads these rules and mentions the ones that apply today. To add or end a reminder, edit `rules.json` (or ask Claude).
+
 ## Everyday use
 
 | Want to | Do |
