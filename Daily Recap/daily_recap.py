@@ -3,6 +3,7 @@
 Subcommands
   run      [--date YYYY-MM-DD] [--dry-run] [--no-calendar]   nightly job (Task Scheduler, 20:00)
   collect  --date YYYY-MM-DD                                 print the raw digest (debug)
+  brief    [--date D] [--dry-run] [--force] [--no-calendar]  07:00 morning brief at the top of today's note
   notify                                                     show due reminders as Windows toasts
   test-toast                                                 show one test toast
 
@@ -41,6 +42,16 @@ STATE = Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "Dail
 CLAUDE = HOME / ".local" / "bin" / "claude.exe"
 PROMPT_FILE = Path(__file__).with_name("recap_prompt.md")
 CAL_PROMPT_FILE = Path(__file__).with_name("calendar_prompt.md")
+BRIEF_PROMPT_FILE = Path(__file__).with_name("brief_prompt.md")
+BRIEF_HEADING = "## Morning brief"
+BRIEF_TOOLS = [
+    "Read", "Glob", "Grep",
+    "mcp__claude_ai_Google_Calendar__list_events", "mcp__claude_ai_Google_Calendar__search_events",
+    "mcp__claude_ai_Google_Calendar__get_event",
+    "mcp__claude_ai_Gmail__search_threads", "mcp__claude_ai_Gmail__get_thread", "mcp__claude_ai_Gmail__get_message",
+    "mcp__claude_ai_Google_Drive__search_files", "mcp__claude_ai_Google_Drive__list_recent_files",
+    "mcp__claude_ai_Google_Drive__get_file_metadata", "mcp__claude_ai_Google_Drive__read_file_content",
+]
 AW_URL = "http://localhost:5600/api/0"
 RECAP_HOUR = 20                 # the nightly run covers the day up to this hour
 EVENING_HOUR, MORNING_HOUR = 20, 7
@@ -432,7 +443,10 @@ def _strip_ai_block(lines: list[str]) -> list[str]:
     return out
 
 
-def update_daily_note(text: str, blocks: dict[str, str], tail_sections: dict[str, str]) -> str:
+def update_daily_note(text: str, blocks: dict[str, str], tail_sections: dict[str, str],
+                      head_sections: dict[str, str] | None = None) -> str:
+    """Only sections named in blocks / tail_sections / head_sections change; everything else is kept as is."""
+    head_sections = head_sections or {}
     nl = "\r\n" if "\r\n" in text else "\n"
     text = text.replace("\r\n", "\n")
     chunks = _split_sections(text)
@@ -440,11 +454,11 @@ def update_daily_note(text: str, blocks: dict[str, str], tail_sections: dict[str
     seen = set()
     for i, ch in enumerate(chunks):
         head = ch[0].strip() if ch else ""
-        if head in tail_sections:
-            chunks[i] = []                       # rebuilt at the end
+        if head in tail_sections or head in head_sections:
+            chunks[i] = []                       # rebuilt below
             continue
         key = heading_to_key.get(head)
-        if not key:
+        if not key or key not in blocks:
             continue
         seen.add(key)
         body = _strip_ai_block(ch[1:])
@@ -463,6 +477,11 @@ def update_daily_note(text: str, blocks: dict[str, str], tail_sections: dict[str
     for heading, body in tail_sections.items():
         if body.strip():
             chunks.append([heading, AI_START, body.strip(), AI_END, ""])
+    for heading, body in reversed(list(head_sections.items())):   # right after the title, before Summary
+        if body.strip():
+            if chunks and chunks[0] and chunks[0][-1].strip():
+                chunks[0] = chunks[0] + [""]
+            chunks.insert(1, [heading, AI_START, body.strip(), AI_END, ""])
     out = "\n".join("\n".join(c) for c in chunks if c).rstrip("\n") + "\n"   # her chunks stay byte-identical
     return out.replace("\n", nl)
 
@@ -681,15 +700,18 @@ def push_calendar(items: list[dict]) -> None:
     log(f"calendar: created={res.get('created')} skipped={res.get('skipped')} failed={res.get('failed')}")
 
 
-def toast(title: str, body: str) -> None:
+def toast(title: str, body: str, launch: str | None = None, sticky: bool = True) -> None:
     def esc(s: str) -> str:
         return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace('"', "&quot;").replace("'", "''"))
+    head = 'scenario="reminder"' if sticky else 'duration="long"'
+    if launch:
+        head += f' launch="{esc(launch)}" activationType="protocol"'
     ps = f"""
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-$xml.LoadXml('<toast scenario="reminder"><visual><binding template="ToastGeneric"><text>{esc(title)}</text><text>{esc(body)}</text></binding></visual><actions><action content="OK" arguments="dismiss" activationType="system"/></actions></toast>')
+$xml.LoadXml('<toast {head}><visual><binding template="ToastGeneric"><text>{esc(title)}</text><text>{esc(body)}</text></binding></visual><actions><action content="OK" arguments="dismiss" activationType="system"/></actions></toast>')
 $app = '{{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}}\\WindowsPowerShell\\v1.0\\powershell.exe'
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
 """
@@ -801,6 +823,76 @@ def _existing_tail(note: str, heading: str) -> str:
     return ""
 
 
+
+def obsidian_uri(rel_no_ext: str) -> str:
+    from urllib.parse import quote
+    return f"obsidian://open?vault={quote(VAULT.name)}&file={quote(rel_no_ext)}"
+
+
+def cmd_brief(args) -> None:
+    STATE.mkdir(parents=True, exist_ok=True)
+    t = now()
+    d = date.fromisoformat(args.date) if args.date else t.date()
+    state = load_json(STATE / "state.json", {})
+    if not (args.force or args.dry_run or args.date) and state.get("brief_done") == d.isoformat():
+        log(f"brief {d}: already done today")
+        return
+    notes = []
+    for back in range(1, 4):                      # the last three daily notes before today
+        pth = daily_path(d - timedelta(days=back))
+        if pth.exists():
+            txt = read_text(pth)
+            if not is_restricted(txt):
+                notes.append(f"--- Daily/{pth.name} ---\n{txt}")
+    today_p = daily_path(d)
+    today = read_text(today_p) if today_p.exists() else ""
+    rems = [{"id": r["id"], "text": r["text"], "due": r["due"]} for r in load_reminders()
+            if date.fromisoformat(r["due"]) >= d]
+    prompt = "\n\n".join([
+        f"{JOB_MARKER} brief {d.isoformat()}",
+        BRIEF_PROMPT_FILE.read_text(encoding="utf-8"),
+        f"TODAY: {d.isoformat()} ({d:%A}), now {t:%H:%M}",
+        "RECENT DAILY NOTES (newest first):\n" + ("\n\n".join(notes) or "(none)"),
+        "TODAY'S NOTE SO FAR:\n" + (today or "(not created yet)"),
+        "PENDING REMINDERS:\n" + json.dumps(rems, ensure_ascii=False),
+        "VAULT INDEX:\n" + vault_index(),
+    ])
+    try:
+        plan = extract_json(run_claude(prompt, BRIEF_TOOLS, strict_mcp=False))
+    except Exception as exc:
+        log(f"brief {d}: FAILED {exc}\n{traceback.format_exc()}")
+        if not args.dry_run:
+            toast("Morning brief gagal", f"{str(exc)[:120]}. Lihat log di %LOCALAPPDATA%\\DailyRecap\\logs")
+        return
+    (STATE / "plans").mkdir(parents=True, exist_ok=True)
+    save_json(STATE / "plans" / f"brief-{d.isoformat()}-{t:%H%M%S}.json", plan)
+    body = str(plan.get("brief_md", "")).strip()
+    ideas = [i for i in plan.get("ideas", []) if i][:3]
+    if ideas:
+        body += "\n\n**Yang bisa saya kerjakan hari ini:**\n" + "\n".join(f"- [ ] {i}" for i in ideas)
+    body += f"\n\n_Dibuat {t:%H:%M} dari Calendar, Gmail, Drive dan vault._"
+    if args.dry_run:
+        pv = STATE / "preview" / f"brief-{d.isoformat()}.md"
+        write_atomic(pv, f"{BRIEF_HEADING}\n{body}\n\n---\nTOAST: {plan.get('toast_title')} | {plan.get('toast_body')}\n"
+                         f"REMINDERS: {json.dumps(plan.get('reminders', []), ensure_ascii=False)}\n")
+        log(f"brief {d}: dry run preview written to {pv}")
+        return
+    note = today or new_daily_text(d)
+    if today_p.exists():
+        bk = STATE / "backups" / d.isoformat() / t.strftime("%H%M%S") / "Daily" / today_p.name
+        bk.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(today_p, bk)
+    write_atomic(today_p, update_daily_note(note, {}, {}, head_sections={BRIEF_HEADING: body}))
+    added = merge_reminders(plan.get("reminders", []), d)
+    toast(str(plan.get("toast_title") or "Morning brief")[:80], str(plan.get("toast_body") or "")[:180],
+          launch=obsidian_uri(f"Daily/{d.isoformat()}"), sticky=False)
+    state = load_json(STATE / "state.json", {})
+    state["brief_done"] = d.isoformat()
+    save_json(STATE / "state.json", state)
+    log(f"brief {d}: written; reminders added={len(added)}")
+    if added and not args.no_calendar:
+        push_calendar(added)
+
 def cmd_run(args) -> None:
     STATE.mkdir(parents=True, exist_ok=True)
     lock = STATE / "run.lock"
@@ -834,7 +926,9 @@ def cmd_run(args) -> None:
                 return                            # state not advanced: the next scheduled run picks it up
             if not args.dry_run and not args.date:
                 end = min(day_bounds(d)[1], t)
-                save_json(STATE / "state.json", {"last_run_end": end.isoformat()})
+                st = load_json(STATE / "state.json", {})
+                st["last_run_end"] = end.isoformat()
+                save_json(STATE / "state.json", st)
     finally:
         lock.unlink(missing_ok=True)
 
@@ -848,6 +942,11 @@ def main() -> None:
     r.add_argument("--no-calendar", action="store_true")
     c = sub.add_parser("collect")
     c.add_argument("--date", required=True)
+    b = sub.add_parser("brief")
+    b.add_argument("--date")
+    b.add_argument("--dry-run", action="store_true")
+    b.add_argument("--force", action="store_true")
+    b.add_argument("--no-calendar", action="store_true")
     sub.add_parser("notify")
     sub.add_parser("test-toast")
     args = ap.parse_args()
@@ -859,6 +958,8 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8")
         print(digest)
         print(f"\n<!-- stats: { {k: v for k, v in stats.items() if k != 'activity'} } -->")
+    elif args.cmd == "brief":
+        cmd_brief(args)
     elif args.cmd == "notify":
         cmd_notify(args)
     elif args.cmd == "test-toast":
