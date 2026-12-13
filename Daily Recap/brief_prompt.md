@@ -23,6 +23,7 @@ You are writing Vidya's morning brief (PPDS Sp.Ok resident, FKUI/RSCM; thesis WB
 Up to 3 concrete tasks Claude Code could do for her today, phrased as a ready-to-use instruction she can paste to Claude ("Rangkum 4 berkas PAK tanggal 8 Des dan cek kelengkapan 7 langkah diagnosis"). Pick the ones that move her nearest deadline.
 
 ## reminders
+Write reminder `text` in English (it is shown as a notification).
 Only deadlines you found in email or notes that are NOT already in her calendar and NOT in PENDING REMINDERS. id = "YYYYMMDD-short-slug".
 
 ## Output
@@ -30,8 +31,8 @@ Reply with ONLY this JSON:
 ```json
 {
   "brief_md": "paragraph 1\n\nparagraph 2",
-  "toast_title": "max 60 chars, the single most important thing today",
-  "toast_body": "max 150 chars, one sentence",
+  "toast_title": "IN ENGLISH, max 60 chars, the single most important thing today",
+  "toast_body": "IN ENGLISH, max 150 chars, one sentence",
   "ideas": ["...", "...", "..."],
   "reminders": [{"id": "20261220-example", "text": "...", "due": "2026-12-20"}]
 }

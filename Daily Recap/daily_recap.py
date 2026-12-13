@@ -784,13 +784,13 @@ def cmd_notify(_args) -> None:
         morn = datetime.combine(due, time(MORNING_HOUR), LOCAL_TZ)
         end = datetime.combine(due + timedelta(days=1), time(0), LOCAL_TZ)
         if not r["evening_sent"] and eve <= t < morn:
-            toast("Besok: " + r["text"], f"Reminder untuk {due:%a %d %b} (Daily Recap)")
+            toast("Tomorrow: " + r["text"], f"Due {due:%a %d %b} (Daily Recap)")
             r["evening_sent"] = changed = True
         elif not r["morning_sent"] and morn <= t < end:
-            toast("Hari ini: " + r["text"], f"Due {due:%a %d %b} (Daily Recap)")
+            toast("Today: " + r["text"], f"Due {due:%a %d %b} (Daily Recap)")
             r["morning_sent"] = r["evening_sent"] = changed = True
         elif t >= end and not r["morning_sent"]:
-            toast("Terlewat: " + r["text"], f"Was due {due:%a %d %b} (Daily Recap)")
+            toast("Missed: " + r["text"], f"Was due {due:%a %d %b} (Daily Recap)")
             r["morning_sent"] = r["evening_sent"] = changed = True
     run_rules(t)
     # keep 60 days of history
@@ -800,7 +800,7 @@ def cmd_notify(_args) -> None:
 
 
 # ----------------------------------------------------------------------------- main job
-def process_day(d: date, since: datetime, dry: bool, calendar: bool) -> None:
+def process_day(d: date, since: datetime, dry: bool, calendar: bool, plan_file: str | None = None) -> None:
     digest, stats = build_digest(d, since)
     (STATE / "digests").mkdir(parents=True, exist_ok=True)
     (STATE / "digests" / f"{d.isoformat()}.md").write_text(digest, encoding="utf-8")
@@ -832,9 +832,14 @@ def process_day(d: date, since: datetime, dry: bool, calendar: bool) -> None:
         "VAULT INDEX (notes you may route to; paths relative to vault root):\n" + vault_index(),
         digest,
     ])
-    plan = extract_json(run_claude(prompt, ["Read", "Glob", "Grep"], strict_mcp=True))
-    (STATE / "plans").mkdir(parents=True, exist_ok=True)
-    save_json(STATE / "plans" / f"{d.isoformat()}-{now():%H%M%S}.json", plan)
+    if plan_file:                                  # approved preview: apply exactly that plan
+        plan = load_json(Path(plan_file), None)
+        if not isinstance(plan, dict):
+            raise RuntimeError(f"cannot read plan {plan_file}")
+    else:
+        plan = extract_json(run_claude(prompt, ["Read", "Glob", "Grep"], strict_mcp=True))
+        (STATE / "plans").mkdir(parents=True, exist_ok=True)
+        save_json(STATE / "plans" / f"{d.isoformat()}-{now():%H%M%S}.json", plan)
 
     actions = plan_vault_actions(plan.get("vault_actions", []), d)
     blocks = render_blocks(plan)
@@ -851,7 +856,7 @@ def process_day(d: date, since: datetime, dry: bool, calendar: bool) -> None:
         extra += ["", "# DRY RUN: reminders", json.dumps(plan.get("reminders", []), ensure_ascii=False, indent=2)]
         write_atomic(pv, preview + "\n".join(extra) + "\n")
         log(f"{d}: dry run preview written to {pv}")
-        toast(f"Preview recap {d:%d/%m} siap", "Klik untuk membaca. Belum ditulis ke vault (mode preview).",
+        toast(f"Recap preview for {d:%d %b} ready", "Click to read. Not written to the vault yet (preview mode).",
               launch=pv.as_uri(), sticky=False)
         return
 
@@ -867,7 +872,7 @@ def process_day(d: date, since: datetime, dry: bool, calendar: bool) -> None:
     write_atomic(note_p, update_daily_note(note, blocks, tail))
     added = merge_reminders(plan.get("reminders", []), d)
     n_applied = sum(a["status"] == "applied" for a in actions)
-    toast(f"Recap {d:%d/%m} siap", f"Catatan harian terisi; {n_applied} catatan vault diperbarui. Klik untuk membuka.",
+    toast(f"Recap for {d:%d %b} ready", f"Daily note filled; {n_applied} vault notes updated. Click to open.",
           launch=obsidian_uri(f"Daily/{d.isoformat()}"), sticky=False)
     log(f"{d}: note written; actions applied={sum(a['status'] == 'applied' for a in actions)} "
         f"skipped={sum(a['status'] != 'applied' for a in actions)}; reminders added={len(added)}")
@@ -929,7 +934,7 @@ def cmd_brief(args) -> None:
     except Exception as exc:
         log(f"brief {d}: FAILED {exc}\n{traceback.format_exc()}")
         if not args.dry_run:
-            toast("Morning brief gagal", f"{str(exc)[:120]}. Lihat log di %LOCALAPPDATA%\\DailyRecap\\logs")
+            toast("Morning brief failed", f"{str(exc)[:120]}. See the log in %LOCALAPPDATA%\\DailyRecap\\logs")
         return
     (STATE / "plans").mkdir(parents=True, exist_ok=True)
     save_json(STATE / "plans" / f"brief-{d.isoformat()}-{t:%H%M%S}.json", plan)
@@ -943,7 +948,7 @@ def cmd_brief(args) -> None:
         write_atomic(pv, f"{BRIEF_HEADING}\n{body}\n\n---\nTOAST: {plan.get('toast_title')} | {plan.get('toast_body')}\n"
                          f"REMINDERS: {json.dumps(plan.get('reminders', []), ensure_ascii=False)}\n")
         log(f"brief {d}: dry run preview written to {pv}")
-        toast(str(plan.get("toast_title") or "Morning brief")[:80], "Preview morning brief siap. Klik untuk membaca.",
+        toast(str(plan.get("toast_title") or "Morning brief")[:80], "Morning brief preview ready. Click to read.",
               launch=pv.as_uri(), sticky=False)
         if not args.date:
             st = load_json(STATE / "state.json", {})
@@ -997,11 +1002,11 @@ def cmd_run(args) -> None:
             jobs = jobs[-7:]                      # never back-fill more than a week
         for d, since in jobs:
             try:
-                process_day(d, since, args.dry_run, calendar=not args.no_calendar)
+                process_day(d, since, args.dry_run, calendar=not args.no_calendar, plan_file=args.plan)
             except Exception as exc:
                 log(f"{d}: FAILED {exc}\n{traceback.format_exc()}")
                 if not args.dry_run:
-                    toast("Daily Recap gagal", f"{d}: {str(exc)[:120]}. Lihat log di %LOCALAPPDATA%\\DailyRecap\\logs")
+                    toast("Daily Recap failed", f"{d}: {str(exc)[:120]}. See the log in %LOCALAPPDATA%\\DailyRecap\\logs")
                 return                            # state not advanced: the next scheduled run picks it up
             if not args.date:
                 end = min(day_bounds(d)[1], t)
@@ -1020,6 +1025,7 @@ def main() -> None:
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--no-calendar", action="store_true")
     r.add_argument("--force", action="store_true", help="run even if the recap is already up to date")
+    r.add_argument("--plan", help="with --date: apply this saved plan JSON (an approved preview) instead of asking Claude")
     c = sub.add_parser("collect")
     c.add_argument("--date", required=True)
     b = sub.add_parser("brief")
@@ -1043,7 +1049,7 @@ def main() -> None:
     elif args.cmd == "notify":
         cmd_notify(args)
     elif args.cmd == "test-toast":
-        toast("Daily Recap", "Test notifikasi berhasil.")
+        toast("Daily Recap", "Test notification works.")
 
 
 if __name__ == "__main__":

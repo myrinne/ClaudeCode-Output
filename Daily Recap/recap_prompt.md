@@ -32,7 +32,7 @@ Route only information that is NEW: brain-dump points, and digest items tagged [
 - Never target Identity/, Daily/, Templates/, Archive/, Attachments/, Reference/.
 
 ## reminders
-Only explicit future tasks with a date or deadline ("besok", "Senin depan", "deadline 20 Des" → resolve to YYYY-MM-DD relative to DATE). No date → open_loops only, not reminders. Do not repeat PENDING REMINDERS. id = "YYYYMMDD-short-slug".
+Only explicit future tasks with a date or deadline ("besok", "Senin depan", "deadline 20 Des" → resolve to YYYY-MM-DD relative to DATE). No date → open_loops only, not reminders. Write reminder `text` in English (it is shown as a notification). Do not repeat PENDING REMINDERS. id = "YYYYMMDD-short-slug".
 
 ## Output
 Reply with ONLY this JSON (no prose before or after):
