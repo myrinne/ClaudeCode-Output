@@ -5,7 +5,7 @@ Subcommands
   collect  --date YYYY-MM-DD                                 print the raw digest (debug)
   brief    [--date D] [--dry-run] [--force] [--no-calendar]  07:00 morning brief at the top of today's note
   notify                                                     show due reminders as Windows toasts
-  test-toast                                                 show one test toast
+  test-toast [--kind recap|brief|reminder]                   show sample toasts
 
 Design
   * Claude never writes to the vault. It reads the day's digest (read-only tools) and
@@ -700,25 +700,112 @@ def push_calendar(items: list[dict]) -> None:
     log(f"calendar: created={res.get('created')} skipped={res.get('skipped')} failed={res.get('failed')}")
 
 
-def toast(title: str, body: str, launch: str | None = None, sticky: bool = True) -> None:
-    def esc(s: str) -> str:
-        return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace('"', "&quot;").replace("'", "''"))
+# Toast look: own app identity ("Daily Recap" + icon instead of "Windows PowerShell"), a round
+# coloured icon per kind, attribution line and real buttons (Open / Snooze / Dismiss).
+APP_ID = "Lychnos.DailyRecap"
+ICONS = STATE / "icons"
+TOAST_KINDS = {  # kind: (gradient from, gradient to, Segoe Fluent Icons glyph, attribution)
+    "recap":    ("#4F46E5", "#9333EA", "\uE708", "Evening recap"),
+    "brief":    ("#F59E0B", "#EF4444", "\uE706", "Morning brief"),
+    "reminder": ("#0EA5E9", "#14B8A6", "\uEA8F", "Reminder"),
+    "alert":    ("#DC2626", "#F97316", "\uE7BA", "Needs attention"),
+    "info":     ("#475569", "#64748B", "\uE946", "Daily Recap"),
+    "app":      ("#4F46E5", "#0EA5E9", "\uE787", "Daily Recap"),
+}
+
+
+def _icon(kind: str) -> Path:
+    """Render a 256px round gradient icon with a white glyph (cached in STATE/icons)."""
+    out = ICONS / f"{kind}.png"
+    if out.exists():
+        return out
+    from PIL import Image, ImageDraw, ImageFont
+    c1, c2, glyph, _ = TOAST_KINDS[kind]
+    n = 256
+    a, b = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in (c1, c2)]
+    grad = Image.new("RGB", (n, n))
+    px = grad.load()
+    for y in range(n):
+        for x in range(n):
+            t = (x + y) / (2 * n - 2)
+            px[x, y] = tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+    big = 4 * n  # supersampled mask for a smooth edge
+    mask = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    img.paste(grad, (0, 0), mask.resize((n, n), Image.LANCZOS))
+    font = ImageFont.truetype("C:/Windows/Fonts/SegoeIcons.ttf", 118)
+    d = ImageDraw.Draw(img)
+    l, t_, r, b_ = d.textbbox((0, 0), glyph, font=font)
+    d.text(((n - (r - l)) / 2 - l, (n - (b_ - t_)) / 2 - t_), glyph, font=font, fill="white")
+    ICONS.mkdir(parents=True, exist_ok=True)
+    img.save(out)
+    return out
+
+
+def _register_app() -> None:
+    """Register the AppUserModelID so Windows shows 'Daily Recap' with its icon as the sender."""
+    import winreg
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, rf"Software\Classes\AppUserModelId\{APP_ID}") as k:
+        winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, "Daily Recap")
+        winreg.SetValueEx(k, "IconUri", 0, winreg.REG_SZ, str(_icon("app")))
+        winreg.SetValueEx(k, "IconBackgroundColor", 0, winreg.REG_SZ, "FF4F46E5")
+        winreg.SetValueEx(k, "ShowInSettings", 0, winreg.REG_DWORD, 1)
+
+
+def toast_xml(title: str, body: str, launch: str | None = None, sticky: bool = True,
+              kind: str = "info", button: str = "Open note") -> str:
+    def x(s: str) -> str:
+        return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+    kind = kind if kind in TOAST_KINDS else "info"
+    attribution = TOAST_KINDS[kind][3]
     head = 'scenario="reminder"' if sticky else 'duration="long"'
     if launch:
-        head += f' launch="{esc(launch)}" activationType="protocol"'
+        head += f' launch="{x(launch)}" activationType="protocol"'
+    icon = _icon(kind).as_uri()
+    actions = []
+    if kind == "reminder" and sticky:
+        actions.append('<input id="snoozeTime" type="selection" defaultInput="60">'
+                       '<selection id="15" content="In 15 minutes"/><selection id="60" content="In 1 hour"/>'
+                       '<selection id="240" content="In 4 hours"/><selection id="1440" content="Tomorrow"/></input>')
+    if launch:
+        actions.append(f'<action content="{x(button)}" arguments="{x(launch)}" activationType="protocol"/>')
+    if kind == "reminder" and sticky:
+        actions.append('<action content="Snooze" arguments="snooze" activationType="system" hint-inputId="snoozeTime"/>')
+    actions.append('<action content="Dismiss" arguments="dismiss" activationType="system"/>')
+    return (f'<toast {head}>'
+            f'<visual><binding template="ToastGeneric">'
+            f'<image placement="appLogoOverride" hint-crop="circle" src="{x(icon)}"/>'
+            f'<text hint-maxLines="2">{x(title)}</text><text>{x(body)}</text>'
+            f'<text placement="attribution">{x(attribution)}</text>'
+            f'</binding></visual><actions>{"".join(actions)}</actions>'
+            f'<audio src="ms-winsoundevent:Notification.{"Reminder" if sticky else "Default"}"/></toast>')
+
+
+def toast(title: str, body: str, launch: str | None = None, sticky: bool = True,
+          kind: str = "info", button: str = "Open note") -> None:
+    try:
+        _register_app()
+        app = APP_ID
+        xml = toast_xml(title, body, launch, sticky, kind, button)
+    except Exception as exc:  # Pillow/registry trouble must never cost a notification
+        log(f"toast styling failed ({exc}); plain toast")
+        app = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe"
+        e = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        xml = (f'<toast duration="long"><visual><binding template="ToastGeneric"><text>{e(title)}</text>'
+               f'<text>{e(body)}</text></binding></visual></toast>')
     ps = f"""
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-$xml.LoadXml('<toast {head}><visual><binding template="ToastGeneric"><text>{esc(title)}</text><text>{esc(body)}</text></binding></visual><actions><action content="OK" arguments="dismiss" activationType="system"/></actions></toast>')
-$app = '{{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}}\\WindowsPowerShell\\v1.0\\powershell.exe'
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
+$xml.LoadXml('{xml.replace("'", "''")}')
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{app}').Show([Windows.UI.Notifications.ToastNotification]::new($xml))
 """
     enc = base64.b64encode(ps.encode("utf-16-le")).decode()
-    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", enc],
-                   capture_output=True, timeout=60, creationflags=NO_WINDOW)
-
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", enc],
+                       capture_output=True, timeout=60, creationflags=NO_WINDOW)
+    if r.returncode != 0:
+        log(f"toast failed: {r.stderr.decode(errors='replace')[:300]}")
 
 
 # ----------------------------------------------------------------------------- standing rules
@@ -765,7 +852,7 @@ def run_rules(t: datetime) -> None:
                     continue
             elif r["type"] != "daily_until":
                 continue
-            toast(r["title"].format(**fmt), r["body"].format(**fmt), launch=r.get("launch"))
+            toast(r["title"].format(**fmt), r["body"].format(**fmt), launch=r.get("launch"), kind="reminder")
             log(f"rule {r['id']}: toast sent")
             fired[r["id"]] = d.isoformat()
             changed = True
@@ -784,13 +871,13 @@ def cmd_notify(_args) -> None:
         morn = datetime.combine(due, time(MORNING_HOUR), LOCAL_TZ)
         end = datetime.combine(due + timedelta(days=1), time(0), LOCAL_TZ)
         if not r["evening_sent"] and eve <= t < morn:
-            toast("Tomorrow: " + r["text"], f"Due {due:%a %d %b} (Daily Recap)")
+            toast("Tomorrow: " + r["text"], f"Due {due:%a %d %b}", kind="reminder")
             r["evening_sent"] = changed = True
         elif not r["morning_sent"] and morn <= t < end:
-            toast("Today: " + r["text"], f"Due {due:%a %d %b} (Daily Recap)")
+            toast("Today: " + r["text"], f"Due {due:%a %d %b}", kind="reminder")
             r["morning_sent"] = r["evening_sent"] = changed = True
         elif t >= end and not r["morning_sent"]:
-            toast("Missed: " + r["text"], f"Was due {due:%a %d %b} (Daily Recap)")
+            toast("Missed: " + r["text"], f"Was due {due:%a %d %b}", kind="alert")
             r["morning_sent"] = r["evening_sent"] = changed = True
     run_rules(t)
     # keep 60 days of history
@@ -856,8 +943,8 @@ def process_day(d: date, since: datetime, dry: bool, calendar: bool, plan_file: 
         extra += ["", "# DRY RUN: reminders", json.dumps(plan.get("reminders", []), ensure_ascii=False, indent=2)]
         write_atomic(pv, preview + "\n".join(extra) + "\n")
         log(f"{d}: dry run preview written to {pv}")
-        toast(f"Recap preview for {d:%d %b} ready", "Click to read. Not written to the vault yet (preview mode).",
-              launch=pv.as_uri(), sticky=False)
+        toast(f"Recap preview for {d:%d %b} ready", "Preview only, not written to the vault yet.",
+              launch=pv.as_uri(), sticky=False, kind="recap", button="Read preview")
         return
 
     actions = apply_vault_actions(actions, d)
@@ -872,8 +959,8 @@ def process_day(d: date, since: datetime, dry: bool, calendar: bool, plan_file: 
     write_atomic(note_p, update_daily_note(note, blocks, tail))
     added = merge_reminders(plan.get("reminders", []), d)
     n_applied = sum(a["status"] == "applied" for a in actions)
-    toast(f"Recap for {d:%d %b} ready", f"Daily note filled; {n_applied} vault notes updated. Click to open.",
-          launch=obsidian_uri(f"Daily/{d.isoformat()}"), sticky=False)
+    toast(f"Recap for {d:%d %b} ready", f"Daily note filled · {n_applied} vault note{'s' if n_applied != 1 else ''} updated",
+          launch=obsidian_uri(f"Daily/{d.isoformat()}"), sticky=False, kind="recap", button="Open recap")
     log(f"{d}: note written; actions applied={sum(a['status'] == 'applied' for a in actions)} "
         f"skipped={sum(a['status'] != 'applied' for a in actions)}; reminders added={len(added)}")
     if calendar:
@@ -934,7 +1021,7 @@ def cmd_brief(args) -> None:
     except Exception as exc:
         log(f"brief {d}: FAILED {exc}\n{traceback.format_exc()}")
         if not args.dry_run:
-            toast("Morning brief failed", f"{str(exc)[:120]}. See the log in %LOCALAPPDATA%\\DailyRecap\\logs")
+            toast("Morning brief failed", f"{str(exc)[:120]}. See the log in %LOCALAPPDATA%\\DailyRecap\\logs", kind="alert")
         return
     (STATE / "plans").mkdir(parents=True, exist_ok=True)
     save_json(STATE / "plans" / f"brief-{d.isoformat()}-{t:%H%M%S}.json", plan)
@@ -948,8 +1035,8 @@ def cmd_brief(args) -> None:
         write_atomic(pv, f"{BRIEF_HEADING}\n{body}\n\n---\nTOAST: {plan.get('toast_title')} | {plan.get('toast_body')}\n"
                          f"REMINDERS: {json.dumps(plan.get('reminders', []), ensure_ascii=False)}\n")
         log(f"brief {d}: dry run preview written to {pv}")
-        toast(str(plan.get("toast_title") or "Morning brief")[:80], "Morning brief preview ready. Click to read.",
-              launch=pv.as_uri(), sticky=False)
+        toast(str(plan.get("toast_title") or "Morning brief")[:80], "Morning brief preview ready.",
+              launch=pv.as_uri(), sticky=False, kind="brief", button="Read preview")
         if not args.date:
             st = load_json(STATE / "state.json", {})
             st["brief_dry_done"] = d.isoformat()
@@ -963,7 +1050,7 @@ def cmd_brief(args) -> None:
     write_atomic(today_p, update_daily_note(note, {}, {}, head_sections={BRIEF_HEADING: body}))
     added = merge_reminders(plan.get("reminders", []), d)
     toast(str(plan.get("toast_title") or "Morning brief")[:80], str(plan.get("toast_body") or "")[:180],
-          launch=obsidian_uri(f"Daily/{d.isoformat()}"), sticky=False)
+          launch=obsidian_uri(f"Daily/{d.isoformat()}"), sticky=False, kind="brief", button="Open brief")
     state = load_json(STATE / "state.json", {})
     state["brief_done"] = d.isoformat()
     save_json(STATE / "state.json", state)
@@ -1006,7 +1093,7 @@ def cmd_run(args) -> None:
             except Exception as exc:
                 log(f"{d}: FAILED {exc}\n{traceback.format_exc()}")
                 if not args.dry_run:
-                    toast("Daily Recap failed", f"{d}: {str(exc)[:120]}. See the log in %LOCALAPPDATA%\\DailyRecap\\logs")
+                    toast("Daily Recap failed", f"{d}: {str(exc)[:120]}. See the log in %LOCALAPPDATA%\\DailyRecap\\logs", kind="alert")
                 return                            # state not advanced: the next scheduled run picks it up
             if not args.date:
                 end = min(day_bounds(d)[1], t)
@@ -1034,7 +1121,8 @@ def main() -> None:
     b.add_argument("--force", action="store_true")
     b.add_argument("--no-calendar", action="store_true")
     sub.add_parser("notify")
-    sub.add_parser("test-toast")
+    tt = sub.add_parser("test-toast")
+    tt.add_argument("--kind", default="all", choices=["all", "recap", "brief", "reminder"])
     args = ap.parse_args()
     if args.cmd == "run":
         cmd_run(args)
@@ -1049,7 +1137,14 @@ def main() -> None:
     elif args.cmd == "notify":
         cmd_notify(args)
     elif args.cmd == "test-toast":
-        toast("Daily Recap", "Test notification works.")
+        for k, (ti, bo) in {
+            "recap": ("Recap for 13 Dec ready", "Daily note filled · 4 vault notes updated"),
+            "brief": ("Thesis defense in 4 days", "Thu 17 Dec, 13.00 · H2O2 results still missing"),
+            "reminder": ("Weekly report week 3: do you have material yet?", "Slide 3 is still empty · present Fri 18 Dec"),
+        }.items():
+            if args.kind in ("all", k):
+                toast(ti, bo, launch=obsidian_uri("Daily/" + date.today().isoformat()), sticky=(k == "reminder"),
+                      kind=k, button={"recap": "Open recap", "brief": "Open brief"}.get(k, "Open note"))
 
 
 if __name__ == "__main__":

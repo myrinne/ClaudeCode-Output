@@ -53,11 +53,12 @@ Scheduled tasks (Task Scheduler, run only while you are logged in): **Daily Reca
 ## Behaviour details
 
 - **Notifications are always in English** (her choice, 2026-12-13); note content stays mixed Indonesian/English.
+- **Notification look:** they come from "Daily Recap" (its own name and icon, registered under `HKCU\Software\Classes\AppUserModelId\Lychnos.DailyRecap`), with a round colour icon per type: purple moon = evening recap, orange sun = morning brief, teal bell = reminder, red warning = failure or missed. Buttons: **Open recap / Open brief / Open note** and **Dismiss**; reminders also have a **Snooze** choice (15 min, 1 h, 4 h, tomorrow). Icons are drawn once into `%LOCALAPPDATA%\DailyRecap\icons` (delete the folder to redraw). Preview them with `python daily_recap.py test-toast` (or `--kind recap|brief|reminder`).
 
 - **Laptop off or asleep at 20.00 / 07.00:** the tasks also start when you log in or unlock the laptop. The script checks what was missed and runs it right away; if nothing was missed it exits in a second. When a recap or brief is ready you get a notification; click it to open the result.
 - **Missed days:** the job remembers when it last ran. If the laptop was off for a few days it recaps each missed day (up to 7) the next time it runs.
 - **Late work:** at 20.00 it recaps the day so far. Work after 20.00 is added to that same day's note at the next run (the note is rebuilt; only new items are routed to other notes).
-- **Failure:** you get a "Daily Recap gagal" notification and the log has the reason. It does not retry by itself; the next scheduled run tries again from where it stopped.
+- **Failure:** you get a "Daily Recap failed" notification and the log has the reason. It does not retry by itself; the next scheduled run tries again from where it stopped.
 - **Cost:** one Claude call per day (plus a small one when there are new reminders), counted against your Claude plan.
 - **Not covered:** claude.ai web/phone chats, WhatsApp, anything on your phone. ActivityWatch only knows window titles, not what is inside documents.
 
