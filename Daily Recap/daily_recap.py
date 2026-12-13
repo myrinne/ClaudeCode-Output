@@ -346,8 +346,8 @@ def render_activity_for_prompt(a: dict | None) -> str:
 
 
 def render_activity_for_note(a: dict | None) -> str:
-    if not a or "error" in a:
-        return "_ActivityWatch tidak tersedia hari ini._"
+    if not a or "error" in a or not a.get("active"):
+        return "_Belum ada data ActivityWatch untuk hari ini._"
     rows = ["| App | Durasi |", "|---|---|"] + [f"| {app} | {fmt_dur(s)} |" for app, s in a["apps"][:8]]
     timeline = " · ".join(f"{h:02d} {apps[0][0].replace('.exe', '')}" for h, _, apps in a["hours"] if apps)
     return "\n".join([f"Aktif di laptop: **{fmt_dur(a['active'])}**", "", *rows, "", f"Per jam: {timeline}"])
@@ -463,8 +463,7 @@ def update_daily_note(text: str, blocks: dict[str, str], tail_sections: dict[str
     for heading, body in tail_sections.items():
         if body.strip():
             chunks.append([heading, AI_START, body.strip(), AI_END, ""])
-    out = "\n".join("\n".join(c) for c in chunks if c)
-    out = re.sub(r"\n{3,}", "\n\n", out).rstrip("\n") + "\n"
+    out = "\n".join("\n".join(c) for c in chunks if c).rstrip("\n") + "\n"   # her chunks stay byte-identical
     return out.replace("\n", nl)
 
 
