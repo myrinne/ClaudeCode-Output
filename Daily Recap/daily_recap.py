@@ -720,6 +720,60 @@ $app = '{{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}}\\WindowsPowerShell\\v1.0\\power
                    capture_output=True, timeout=60, creationflags=NO_WINDOW)
 
 
+
+# ----------------------------------------------------------------------------- standing rules
+# %LOCALAPPDATA%\DailyRecap\rules.json: list of recurring reminders checked by `notify`.
+#   {"id", "type": "weekly_pptx_check" | "daily_until", "from", "until" (YYYY-MM-DD), "hour",
+#    "title", "body", "launch" (optional obsidian:// or file URI)}
+#   weekly_pptx_check also: "weekday" (0=Mon), "week1_start", "pptx" -> fires only when the pptx has
+#   fewer slides than the current week number. Placeholders: {n} week, {count} slides, {days} days left.
+RULES_FILE = STATE / "rules.json"
+
+
+def pptx_slide_count(path: str) -> int:
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        return sum(1 for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
+
+
+def run_rules(t: datetime) -> None:
+    rules = load_json(RULES_FILE, [])
+    fired_p = STATE / "rules_fired.json"
+    fired = load_json(fired_p, {})
+    d = t.date()
+    changed = False
+    for r in rules:
+        try:
+            if not (date.fromisoformat(r["from"]) <= d <= date.fromisoformat(r["until"])):
+                continue
+            if fired.get(r["id"]) == d.isoformat() or t.hour < int(r.get("hour", 8)):
+                continue
+            until = date.fromisoformat(r["until"])
+            left = (until - d).days
+            fmt = {"days": left, "until": f"{until:%d %b}", "n": "", "count": "",
+                   "days_text": "Hari ini tenggatnya" if left == 0 else f"Sisa {left} hari"}
+            if r["type"] == "weekly_pptx_check":
+                if d.weekday() != int(r["weekday"]):
+                    continue
+                n = (d - date.fromisoformat(r["week1_start"])).days // 7 + 1
+                count = pptx_slide_count(r["pptx"]) if Path(r["pptx"]).exists() else 0
+                fmt.update(n=n, count=count)
+                if count >= n:
+                    log(f"rule {r['id']}: week {n} already has a slide ({count}); no toast")
+                    fired[r["id"]] = d.isoformat()
+                    changed = True
+                    continue
+            elif r["type"] != "daily_until":
+                continue
+            toast(r["title"].format(**fmt), r["body"].format(**fmt), launch=r.get("launch"))
+            log(f"rule {r['id']}: toast sent")
+            fired[r["id"]] = d.isoformat()
+            changed = True
+        except Exception as exc:
+            log(f"rule {r.get('id')}: error {exc}")
+    if changed:
+        save_json(fired_p, fired)
+
 def cmd_notify(_args) -> None:
     rems = load_reminders()
     t = now()
@@ -738,6 +792,7 @@ def cmd_notify(_args) -> None:
         elif t >= end and not r["morning_sent"]:
             toast("Terlewat: " + r["text"], f"Was due {due:%a %d %b} (Daily Recap)")
             r["morning_sent"] = r["evening_sent"] = changed = True
+    run_rules(t)
     # keep 60 days of history
     keep = [r for r in rems if date.fromisoformat(r["due"]) >= t.date() - timedelta(days=60)]
     if changed or len(keep) != len(rems):
@@ -855,6 +910,9 @@ def cmd_brief(args) -> None:
         "RECENT DAILY NOTES (newest first):\n" + ("\n\n".join(notes) or "(none)"),
         "TODAY'S NOTE SO FAR:\n" + (today or "(not created yet)"),
         "PENDING REMINDERS:\n" + json.dumps(rems, ensure_ascii=False),
+        "STANDING RECURRING REMINDERS (mention the ones that apply today):\n" + json.dumps(
+            [{k: r.get(k) for k in ("id", "type", "from", "until", "weekday", "title", "body")}
+             for r in load_json(RULES_FILE, [])], ensure_ascii=False),
         "VAULT INDEX:\n" + vault_index(),
     ])
     try:
