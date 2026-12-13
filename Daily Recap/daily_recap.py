@@ -751,7 +751,7 @@ def run_rules(t: datetime) -> None:
             until = date.fromisoformat(r["until"])
             left = (until - d).days
             fmt = {"days": left, "until": f"{until:%d %b}", "n": "", "count": "",
-                   "days_text": "Hari ini tenggatnya" if left == 0 else f"Sisa {left} hari"}
+                   "days_text": "Due today" if left == 0 else f"{left} day{'s' if left != 1 else ''} left"}
             if r["type"] == "weekly_pptx_check":
                 if d.weekday() != int(r["weekday"]):
                     continue
