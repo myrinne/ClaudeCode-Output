@@ -19,6 +19,15 @@ if (-not $pythonw) { $pythonw = 'C:\Python314\pythonw.exe' }
 if (-not (Test-Path $pythonw)) { throw "pythonw.exe not found" }
 
 $user = "$env:USERDOMAIN\$env:USERNAME"
+
+# Catch-up triggers: at logon and when the laptop is unlocked (e.g. opened after sleep). The script itself
+# decides whether anything was missed, so these fire often but only do work when needed.
+function New-CatchUpTriggers {
+    $logon = New-ScheduledTaskTrigger -AtLogOn -User $user
+    $cls = Get-CimClass -Namespace ROOT\Microsoft\Windows\TaskScheduler -ClassName MSFT_TaskSessionStateChangeTrigger
+    $unlock = New-CimInstance -CimClass $cls -ClientOnly -Property @{ StateChange = 8; UserId = $user }  # 8 = unlock
+    return @($logon, $unlock)
+}
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 
 # 1. Nightly recap at 20:00; if the laptop was off/asleep, run as soon as possible afterwards.
@@ -27,7 +36,7 @@ $a1 = New-ScheduledTaskAction -Execute $pythonw -Argument $runArgs -WorkingDirec
 $t1 = New-ScheduledTaskTrigger -Daily -At '20:00'
 $s1 = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
       -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName $names[0] -Action $a1 -Trigger $t1 -Settings $s1 -Principal $principal `
+Register-ScheduledTask -TaskName $names[0] -Action $a1 -Trigger (@($t1) + (New-CatchUpTriggers)) -Settings $s1 -Principal $principal `
     -Description "Daily Recap ($Mode): summarise the day into ClaudeCode Vault\Daily" -Force | Out-Null
 
 # 2. Reminder toasts: at logon and every 30 minutes.
@@ -47,7 +56,7 @@ $a3 = New-ScheduledTaskAction -Execute $pythonw -Argument $briefArgs -WorkingDir
 $t3 = New-ScheduledTaskTrigger -Daily -At '07:00'
 $s3 = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
       -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName $names[2] -Action $a3 -Trigger $t3 -Settings $s3 -Principal $principal `
+Register-ScheduledTask -TaskName $names[2] -Action $a3 -Trigger (@($t3) + (New-CatchUpTriggers)) -Settings $s3 -Principal $principal `
     -Description "Daily Recap ($Mode): morning brief from Calendar, Gmail, Drive and vault" -Force | Out-Null
 
 foreach ($n in $names) {
