@@ -851,6 +851,8 @@ def process_day(d: date, since: datetime, dry: bool, calendar: bool) -> None:
         extra += ["", "# DRY RUN: reminders", json.dumps(plan.get("reminders", []), ensure_ascii=False, indent=2)]
         write_atomic(pv, preview + "\n".join(extra) + "\n")
         log(f"{d}: dry run preview written to {pv}")
+        toast(f"Preview recap {d:%d/%m} siap", "Klik untuk membaca. Belum ditulis ke vault (mode preview).",
+              launch=pv.as_uri(), sticky=False)
         return
 
     actions = apply_vault_actions(actions, d)
@@ -864,6 +866,9 @@ def process_day(d: date, since: datetime, dry: bool, calendar: bool) -> None:
         shutil.copy2(note_p, bk)
     write_atomic(note_p, update_daily_note(note, blocks, tail))
     added = merge_reminders(plan.get("reminders", []), d)
+    n_applied = sum(a["status"] == "applied" for a in actions)
+    toast(f"Recap {d:%d/%m} siap", f"Catatan harian terisi; {n_applied} catatan vault diperbarui. Klik untuk membuka.",
+          launch=obsidian_uri(f"Daily/{d.isoformat()}"), sticky=False)
     log(f"{d}: note written; actions applied={sum(a['status'] == 'applied' for a in actions)} "
         f"skipped={sum(a['status'] != 'applied' for a in actions)}; reminders added={len(added)}")
     if calendar:
@@ -889,9 +894,13 @@ def cmd_brief(args) -> None:
     t = now()
     d = date.fromisoformat(args.date) if args.date else t.date()
     state = load_json(STATE / "state.json", {})
-    if not (args.force or args.dry_run or args.date) and state.get("brief_done") == d.isoformat():
-        log(f"brief {d}: already done today")
-        return
+    done_key = "brief_dry_done" if args.dry_run else "brief_done"
+    if not (args.force or args.date):
+        if t.hour < MORNING_HOUR:
+            return                                 # too early: the 07:00 trigger will run it
+        if state.get(done_key) == d.isoformat():
+            log(f"brief {d}: already done today")
+            return
     notes = []
     for back in range(1, 4):                      # the last three daily notes before today
         pth = daily_path(d - timedelta(days=back))
@@ -934,6 +943,12 @@ def cmd_brief(args) -> None:
         write_atomic(pv, f"{BRIEF_HEADING}\n{body}\n\n---\nTOAST: {plan.get('toast_title')} | {plan.get('toast_body')}\n"
                          f"REMINDERS: {json.dumps(plan.get('reminders', []), ensure_ascii=False)}\n")
         log(f"brief {d}: dry run preview written to {pv}")
+        toast(str(plan.get("toast_title") or "Morning brief")[:80], "Preview morning brief siap. Klik untuk membaca.",
+              launch=pv.as_uri(), sticky=False)
+        if not args.date:
+            st = load_json(STATE / "state.json", {})
+            st["brief_dry_done"] = d.isoformat()
+            save_json(STATE / "state.json", st)
         return
     note = today or new_daily_text(d)
     if today_p.exists():
@@ -965,6 +980,12 @@ def cmd_run(args) -> None:
             jobs = [(d, day_bounds(d)[0])]
         else:
             state = load_json(STATE / "state.json", {})
+            due_at = datetime.combine(t.date() if t.hour >= RECAP_HOUR else t.date() - timedelta(days=1),
+                                      time(RECAP_HOUR), LOCAL_TZ)
+            key = "last_dry_run_end" if args.dry_run else "last_run_end"
+            if not args.force and state.get(key) and datetime.fromisoformat(state[key]) >= due_at:
+                log(f"recap up to date (last run {state[key][:16]}); nothing to catch up")
+                return
             last = datetime.fromisoformat(state["last_run_end"]) if state.get("last_run_end") else None
             last_day = t.date() if t.hour >= RECAP_HOUR else t.date() - timedelta(days=1)
             first = last.date() if last else last_day
@@ -982,10 +1003,10 @@ def cmd_run(args) -> None:
                 if not args.dry_run:
                     toast("Daily Recap gagal", f"{d}: {str(exc)[:120]}. Lihat log di %LOCALAPPDATA%\\DailyRecap\\logs")
                 return                            # state not advanced: the next scheduled run picks it up
-            if not args.dry_run and not args.date:
+            if not args.date:
                 end = min(day_bounds(d)[1], t)
                 st = load_json(STATE / "state.json", {})
-                st["last_run_end"] = end.isoformat()
+                st["last_dry_run_end" if args.dry_run else "last_run_end"] = end.isoformat()
                 save_json(STATE / "state.json", st)
     finally:
         lock.unlink(missing_ok=True)
@@ -998,6 +1019,7 @@ def main() -> None:
     r.add_argument("--date")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--no-calendar", action="store_true")
+    r.add_argument("--force", action="store_true", help="run even if the recap is already up to date")
     c = sub.add_parser("collect")
     c.add_argument("--date", required=True)
     b = sub.add_parser("brief")
