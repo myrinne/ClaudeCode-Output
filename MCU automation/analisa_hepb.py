@@ -289,35 +289,136 @@ def rekomendasi(kat, ahbs, hbsag, vaksin, total, pos):
             f"{daftar(pasca or ahbs[-1:]) or 'belum ada'} (<10)", kunci)
 
 
-def sama_dengan_excel(kode, rek_excel):
-    """Bandingkan kode rekomendasi crosscheck dengan kolom Rekomendasi Excel input."""
-    x = str(rek_excel or "").lower()
-    excel = "1x" if ("booster" in x or "1x" in x) else "3x" if "3x" in x else None
-    if excel is None or kode == "-":
-        return "-"
-    return "Ya" if kode == excel else "TIDAK"
+# ---------------------------------------------------------------------------
+# Tampilan untuk orang awam (dr. Vidya 2026-12-18: "intinya rekomendasi final
+# saja, tidak usah ada rekomendasi excel sebelumnya, mudah dimengerti orang awam").
+# ---------------------------------------------------------------------------
+BLN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+
+# status, warna, rekomendasi (bahasa awam)
+AWAM = {
+    "hbsag": ("Perlu pemeriksaan lanjut", "F4B183",
+              "Jangan divaksin dulu. Ulang tes HBsAg dan periksa ke dokter spesialis penyakit dalam "
+              "(konsultan hati)."),
+    "responder": ("Sudah kebal", "C6EFCE", "Suntik booster 1 kali."),
+    "pernah_kebal": ("Pernah kebal", "C6EFCE", "Suntik booster 1 kali."),
+    "belum_kebal": ("Belum kebal", "FFEB9C", "Vaksin lengkap 3 kali: bulan ke-0, ke-1, dan ke-6."),
+    "seri_kurang": ("Vaksin belum lengkap", "FFEB9C",
+                    "Suntik booster 1 kali, lalu cek antibodi (anti-HBs) 1-2 bulan kemudian. "
+                    "Bila masih di bawah 10, lengkapi sisa suntikan."),
+    "tds": ("Belum dapat dipastikan", "DDEBF7",
+            "Suntik booster 1 kali, lalu cek antibodi (anti-HBs) 1-2 bulan kemudian. "
+            "Bila masih di bawah 10, tambah 2 suntikan lagi."),
+    "nr1": ("Belum merespons vaksin", "FFC7CE",
+            "Ulang vaksin 3 kali (1 seri), lalu cek antibodi (anti-HBs) 1-2 bulan setelah suntikan ketiga."),
+    "nr2": ("Tidak merespons vaksin (non-responder)", "FF9999",
+            "Hentikan vaksin. Periksa HBsAg dan anti-HBc. Bila tertusuk jarum atau terkena darah pasien, "
+            "segera lapor agar diberi HBIG (antibodi siap pakai)."),
+    "gagal": ("Data tidak terbaca", "BFBFBF", "Cek manual di rekam medis."),
+}
+URUTAN_STATUS = ["responder", "pernah_kebal", "seri_kurang", "tds", "belum_kebal", "nr1", "nr2", "hbsag", "gagal"]
+
+
+def tgl_awam(t):
+    return f"{t.day} {BLN[t.month - 1]} {t.year}" if t else "tanggal ?"
+
+
+def kali(n):
+    return f"{n} kali"
+
+
+def versi_awam(h):
+    """Return (kunci AWAM, penjelasan bahasa awam) untuk satu pegawai."""
+    kat, total = h["kategori"], h["total_dosis"]
+    if kat == KAT_GAGAL:
+        return "gagal", "Data pegawai ini tidak berhasil dibaca dari rekam medis elektronik."
+    if kat == KAT_HBSAG:
+        return "hbsag", ("Ada hasil tes HBsAg yang reaktif (positif), artinya kemungkinan pernah/sedang terinfeksi "
+                         "virus Hepatitis B. Vaksin tidak bermanfaat bila sudah terinfeksi, jadi hasil ini perlu "
+                         "dipastikan dulu (hasil HBsAg lainnya negatif).")
+    if kat == KAT_TANPA_VAKSIN:
+        if h["kode"] == "1x":
+            return "pernah_kebal", ("Tidak ada catatan vaksin, tetapi antibodi pernah mencapai 10 atau lebih "
+                                    "(mungkin dari vaksin lama yang tidak tercatat). Cukup diperkuat dengan booster.")
+        if not any(r["jenis"] == "Anti-HBs" and r["nilai"] is not None for r in h["lab"]):
+            return "belum_kebal", "Tidak ada catatan vaksin dan antibodi (anti-HBs) belum pernah diperiksa."
+        return "belum_kebal", ("Tidak ada catatan vaksin dan antibodi belum pernah mencapai batas kebal (10). "
+                               "Perlu vaksin dari awal.")
+    if kat == KAT_RESPONDER:
+        return "responder", ("Setelah vaksin, antibodi pernah mencapai 10 atau lebih: tubuh sudah merespons vaksin. "
+                             "Walau angkanya sekarang bisa turun, tubuh tetap \"ingat\" dan akan membuat antibodi "
+                             "dengan cepat bila terpapar. Booster 1 kali diberikan sesuai program rumah sakit.")
+    if kat == KAT_SERI_KURANG:
+        return "seri_kurang", (f"Baru {kali(total)} suntik (seharusnya 3 kali) dan antibodi setelah vaksin belum "
+                               "mencapai 10.")
+    if kat == KAT_NR1:
+        return "nr1", (f"Sudah {kali(total)} suntik (1 seri lengkap), tetapi antibodi tidak pernah mencapai 10. "
+                       "Perlu 1 seri lagi sebelum dinyatakan tidak merespons vaksin.")
+    if kat == KAT_NR2:
+        return "nr2", (f"Sudah {kali(total)} suntik (2 seri atau lebih) dan antibodi tidak pernah mencapai 10. "
+                       "Vaksin tambahan tidak akan membantu; perlindungan bila terpapar memakai HBIG.")
+    return "tds", (f"Sudah {kali(total)} suntik, tetapi tidak ada pemeriksaan antibodi di tahun vaksin atau "
+                   "tahun sesudahnya, jadi belum diketahui apakah tubuh sempat merespons. Booster 1 kali lalu "
+                   "cek ulang akan menjawabnya.")
+
+
+def catatan_awam(h, manual):
+    """Catatan teknis analisa -> kalimat awam; catatan teknis kecil dibuang."""
+    out = []
+    for c in h["catatan"]:
+        if c.startswith("Titer terakhir turun"):
+            out.append("Antibodi terakhir sudah turun di bawah 10 (wajar pada orang yang sudah kebal).")
+        elif c.startswith("Sudah >=10 SEBELUM"):
+            out.append("Antibodi sudah 10 atau lebih sebelum vaksin yang tercatat.")
+        elif c.startswith("Hasil >=10 pertama di tahun yang sama"):
+            out.append("Vaksin dan pemeriksaan ada di tahun yang sama; urutannya tidak pasti.")
+        elif c.startswith("Hasil dalam jendela hanya"):
+            out.append("Perlu dicek manual: satu-satunya hasil setelah vaksin ada di tahun yang sama dengan "
+                       "vaksin, mungkin diperiksa sebelum disuntik.")
+        elif c.startswith("Ada HBsAg yang tidak terbaca"):
+            out.append("Ada hasil HBsAg yang tidak jelas; perlu dicek manual.")
+    if manual:
+        out.append(f"Catatan dr. Vidya: {manual}")
+    return "\n".join(out)
+
+
+def riwayat_vaksin_awam(vaksin):
+    return "\n".join(f"{t}: {kali(n)}" for t, n in sorted(vaksin.items())) or "Tidak ada catatan"
+
+
+def hasil_awam(r):
+    if r["jenis"] != "Anti-HBs":
+        s = status_hbsag(r["teks"])
+        arti = {"REAKTIF": "REAKTIF / positif", "non-reaktif": "negatif"}.get(s, "tidak jelas")
+        return f"{tgl_awam(r['tanggal'])}: {arti}"
+    if r["nilai"] is None:
+        return f"{tgl_awam(r['tanggal'])}: {r['teks']} (tidak terbaca)"
+    arti = "cukup, 10 atau lebih" if r["nilai"] >= AMBANG and r["tanda"] != "<" else "di bawah 10"
+    # Hanya angka: teks lab seperti "14.9 REAKTIF" mudah dikira HBsAg positif oleh orang awam.
+    angka = f"{r['nilai']:g}".replace(".", ",")
+    return f"{tgl_awam(r['tanggal'])}: {r['tanda']}{angka} ({arti})"
 
 
 def riwayat_kaya(rs, kunci):
-    """Riwayat hasil sebagai rich text: hasil kunci tebal berwarna, sisanya biasa."""
+    """Riwayat hasil sebagai rich text: hasil penentu tebal berwarna, sisanya biasa."""
     from openpyxl.cell.rich_text import CellRichText, TextBlock
     from openpyxl.cell.text import InlineFont
     if not rs:
-        return "-"
+        return "Belum pernah diperiksa"
     bagian = []
     for i, r in enumerate(rs):
-        teks = fmt_ahbs(r) + ("\n" if i < len(rs) - 1 else "")
+        teks = hasil_awam(r) + ("\n" if i < len(rs) - 1 else "")
         warna = kunci.get(id(r))
         bagian.append(TextBlock(InlineFont(b=True, color=warna), teks) if warna else teks)
     return CellRichText(*bagian) if any(not isinstance(b, str) for b in bagian) else "".join(bagian)
 
 
-def tulis_sheet(ws, header, baris, lebar):
+def tulis_sheet(ws, header, baris, lebar, beku="A2"):
     ws.append(header)
     for c in ws[1]:
-        c.font = Font(bold=True)
-        c.fill = PatternFill("solid", fgColor="DDEBF7")
-        c.alignment = Alignment(wrap_text=True, vertical="top")
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F4E78")
+        c.alignment = Alignment(wrap_text=True, vertical="center")
     for b in baris:
         ws.append(b)
     for i, w in enumerate(lebar, 1):
@@ -325,8 +426,15 @@ def tulis_sheet(ws, header, baris, lebar):
     for row in ws.iter_rows(min_row=2):
         for c in row:
             c.alignment = Alignment(wrap_text=True, vertical="top")
-    ws.freeze_panes = "A2"
+    ws.freeze_panes = beku
     ws.auto_filter.ref = ws.dimensions
+
+
+def baca_catatan_manual(folder):
+    """catatan_manual.json di folder data: {"107": "teks"} -- catatan tangan dr. Vidya
+    yang harus ikut saat Excel dibuat ulang. Disimpan di OneDrive (data pasien)."""
+    p = Path(folder) / "catatan_manual.json"
+    return {int(k): v for k, v in json.loads(p.read_text(encoding="utf-8")).items()} if p.exists() else {}
 
 
 def main():
@@ -337,88 +445,117 @@ def main():
     ap.add_argument("--sampai", type=int, default=300, help="No pegawai terakhir yang dimasukkan")
     a = ap.parse_args()
 
-    data = [json.loads(p.read_text(encoding="utf-8")) for p in Path(a.data).glob("*.json")]
+    data = [json.loads(p.read_text(encoding="utf-8")) for p in Path(a.data).glob("*.json")
+            if p.name != "catatan_manual.json"]
     data = [d for d in data if a.dari <= d["no"] <= a.sampai]
     data.sort(key=lambda d: d["no"])
+    manual = baca_catatan_manual(a.data)
     hasil = [(d, analisa(d)) for d in data]
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "Ringkasan"
-    baris = []
+    ws.title = "Rekomendasi Final"
+    baris, status_per_baris = [], []
     for d, h in hasil:
-        ahbs_tl = riwayat_kaya([r for r in h["lab"] if r["jenis"] == "Anti-HBs"], h["kunci"])
-        hbsag_tl = riwayat_kaya([r for r in h["lab"] if r["jenis"] == "HBsAg"], h["kunci"])
+        st, penjelasan = versi_awam(h)
+        status_per_baris.append(st)
         baris.append([
-            d["no"], d["nama"], d["nrm"],
-            ", ".join(f"{t}: {n}x" for t, n in sorted(h["vaksin"].items())) or "-",
-            h["total_dosis"] or 0,
-            ahbs_tl, hbsag_tl, h["maks_pasca"], h["kategori"],
-            h["rekomendasi"], h["dasar"], d.get("rekomendasi_excel"),
-            sama_dengan_excel(h["kode"], d.get("rekomendasi_excel")),
-            "\n".join(h["catatan"]),
+            d["no"], d["nama"], d["nrm"], AWAM[st][0], AWAM[st][2], penjelasan,
+            riwayat_vaksin_awam(h["vaksin"]),
+            riwayat_kaya([r for r in h["lab"] if r["jenis"] == "Anti-HBs"], h["kunci"]),
+            riwayat_kaya([r for r in h["lab"] if r["jenis"] == "HBsAg"], h["kunci"]),
+            catatan_awam(h, manual.get(d["no"])),
         ])
-    tulis_sheet(ws, ["No", "Nama", "MRN", "Vaksin per tahun (Excel)", "Total dosis",
-                     "Riwayat Anti-HBs (tanggal: hasil) - hasil kunci berwarna",
-                     "Riwayat HBsAg", "Anti-HBs tertinggi pasca-vaksin", "Kategori",
-                     "Rekomendasi (crosscheck)", "Dasar rekomendasi (hasil kunci)",
-                     "Rekomendasi (Excel)", "Sesuai Excel?", "Catatan"],
-                baris, [6, 28, 12, 20, 7, 30, 24, 10, 30, 34, 48, 12, 9, 40])
-    for row in ws.iter_rows(min_row=2):
-        warna = WARNA.get(row[8].value)
-        if warna:
-            row[8].fill = PatternFill("solid", fgColor=warna)
-            row[9].fill = PatternFill("solid", fgColor=warna)
-        if row[12].value == "TIDAK":
-            row[12].fill = PatternFill("solid", fgColor="F8CBAD")
-            row[12].font = Font(bold=True)
+    tulis_sheet(ws, ["No", "Nama", "No. RM", "Status", "Rekomendasi (yang perlu dilakukan)", "Penjelasan",
+                     "Riwayat vaksin Hep B", "Hasil antibodi Anti-HBs\n(hasil penentu ditebalkan berwarna)",
+                     "Hasil HBsAg", "Catatan"],
+                baris, [6, 28, 12, 20, 40, 55, 14, 34, 24, 34], beku="D2")
+    ws.row_dimensions[1].height = 32
+    for row, st in zip(ws.iter_rows(min_row=2), status_per_baris):
+        isi = PatternFill("solid", fgColor=AWAM[st][1])
+        for c in (row[3], row[4]):
+            c.fill = isi
+            c.font = Font(bold=True)
 
-    wsA = wb.create_sheet("Aturan Rekomendasi", 1)
-    tulis_sheet(wsA, ["Kondisi", "Rekomendasi", "Alasan"],
-                [list(a) for a in ATURAN_REKOMENDASI], [38, 48, 90])
-    wsA.append([])
-    wsA.append(["Penanda warna di kolom Riwayat Anti-HBs / HBsAg:"])
-    for teks, warna in (("Hijau tebal = hasil >=10 yang membuktikan respons", HIJAU),
-                        ("Merah tebal = hasil pasca-vaksin <10 (bukti tidak merespons) atau HBsAg reaktif", MERAH),
-                        ("Oranye tebal = hasil <10 di luar jendela pasca-vaksin (belum bisa disimpulkan)", ORANYE)):
-        wsA.append([teks])
-        wsA.cell(wsA.max_row, 1).font = Font(bold=True, color=warna)
-    wsA.append([])
-    wsA.append(["'Rekomendasi (Excel)' berasal dari Excel input, bukan dari crosscheck. "
-                "'Sesuai Excel?' = TIDAK menandai baris yang rekomendasinya berbeda."])
-    wsA.append(["Rujukan: ACIP/CDC, Immunization of Health-Care Personnel (MMWR 2013;62 RR-10) dan "
-                "rekomendasi vaksinasi Hepatitis B ACIP 2018 (MMWR 2018;67 RR-1). Tahun vaksin dari Excel; "
-                "jendela pasca-vaksin = tahun vaksin / tahun berikutnya; ambang respons anti-HBs >=10 mIU/mL."])
-
-    ws2 = wb.create_sheet("Per Vaksinasi")
-    baris = [[d["no"], d["nama"], d["nrm"], v["tahun"], v["dosis"],
-              v["sebelum"], v["pasca"], v["naik"]]
-             for d, h in hasil for v in h["per_vaksin"]]
-    tulis_sheet(ws2, ["No", "Nama", "MRN", "Tahun vaksin", "Dosis",
-                      "Anti-HBs terakhir sebelum", "Anti-HBs tahun itu / tahun berikutnya",
-                      "Naik >=10?"], baris, [6, 30, 12, 10, 7, 22, 45, 16])
-
-    ws3 = wb.create_sheet("Semua Hasil Lab")
-    baris = [[d["no"], d["nama"], d["nrm"], str(r["tanggal"] or "?"), r["jenis"], r["teks"],
-              r["sumber"], r["panel"]] for d, h in hasil for r in h["lab"]]
-    tulis_sheet(ws3, ["No", "Nama", "MRN", "Tanggal", "Pemeriksaan", "Hasil", "Sumber", "Panel EHR"],
-                baris, [6, 30, 12, 12, 10, 18, 26, 50])
-
-    ws4 = wb.create_sheet("Rekap")
+    # Rekap jumlah per status
     from collections import Counter
-    rekap = Counter(h["kategori"] for _, h in hasil)
-    tulis_sheet(ws4, ["Kategori", "Jumlah"], [[k, rekap.get(k, 0)] for k in WARNA], [55, 10])
-    ws4.append(["Total", len(hasil)])
-    ws4.append([])
-    ws4.append([f"Dibuat {datetime.now():%Y-%m-%d %H:%M}. Ambang naik = Anti-HBs >=10 mIU/mL. "
-                "Pasca-vaksin = MCU tahun vaksin / tahun berikutnya (tahun vaksin dari Excel). "
-                "1 seri = 3 dosis."])
+    rekap = Counter(status_per_baris)
+    wsR = wb.create_sheet("Rekap", 1)
+    tulis_sheet(wsR, ["Status", "Rekomendasi", "Jumlah orang"],
+                [[AWAM[k][0], AWAM[k][2], rekap[k]] for k in URUTAN_STATUS if rekap.get(k)], [36, 70, 14])
+    for row in wsR.iter_rows(min_row=2):
+        st = next(k for k in URUTAN_STATUS if AWAM[k][0] == row[0].value)
+        row[0].fill = PatternFill("solid", fgColor=AWAM[st][1])
+        row[0].font = Font(bold=True)
+    wsR.append(["Total", "", len(hasil)])
+    wsR.cell(wsR.max_row, 1).font = Font(bold=True)
+    wsR.cell(wsR.max_row, 3).font = Font(bold=True)
+
+    # Cara membaca (glosarium awam)
+    wsC = wb.create_sheet("Cara Membaca", 2)
+    wsC.column_dimensions["A"].width = 30
+    wsC.column_dimensions["B"].width = 100
+    isi = [
+        ("CARA MEMBACA HASIL", None),
+        ("Hepatitis B", "Penyakit hati karena virus yang menular lewat darah dan cairan tubuh. Petugas kesehatan "
+                        "berisiko tertular, misalnya karena tertusuk jarum."),
+        ("Anti-HBs", "Antibodi (zat kekebalan) terhadap Hepatitis B. Angka 10 atau lebih (mIU/mL) berarti tubuh "
+                     "sudah membentuk kekebalan. Di bawah 10 berarti belum terbukti kebal."),
+        ("HBsAg", "Tes untuk mencari virus Hepatitis B di darah. Negatif (non-reaktif) = tidak ditemukan virus. "
+                  "Reaktif (positif) = kemungkinan terinfeksi, perlu diperiksa dokter."),
+        ("Anti-HBc", "Tes tanda pernah terinfeksi Hepatitis B (dipakai pada yang tidak merespons vaksin)."),
+        ("1 seri vaksin", "3 kali suntik: bulan ke-0, ke-1, dan ke-6."),
+        ("Booster", "1 kali suntik tambahan untuk memperkuat kekebalan."),
+        ("Non-responder", "Orang yang sudah divaksin 2 seri (6 kali suntik) tetapi antibodinya tetap di bawah 10. "
+                          "Vaksin tambahan tidak membantu; bila terpapar darah, diberi HBIG."),
+        ("HBIG", "Suntikan antibodi siap pakai untuk perlindungan segera setelah terpapar (mis. tertusuk jarum)."),
+        ("", ""),
+        ("ARTI WARNA HASIL ANTI-HBs", None),
+        ("Hijau tebal", "Hasil 10 atau lebih yang membuktikan tubuh merespons vaksin."),
+        ("Merah tebal", "Hasil setelah vaksin yang masih di bawah 10 (bukti belum merespons), atau HBsAg reaktif."),
+        ("Oranye tebal", "Hasil di bawah 10 yang diperiksa terlalu lama setelah vaksin, jadi belum bisa disimpulkan."),
+        ("", ""),
+        ("ARTI STATUS", None),
+    ] + [(AWAM[k][0], AWAM[k][2]) for k in URUTAN_STATUS if k != "gagal"] + [
+        ("", ""),
+        ("DASAR (untuk tenaga kesehatan)", None),
+        ("Sumber data", "Tahun vaksin dari Excel program vaksinasi; hasil lab dari rekam medis elektronik MCU "
+                        "pegawai RSCM (hanya dibaca, tidak diubah)."),
+        ("Cara menilai", "Respons dinilai dari anti-HBs pada MCU di tahun vaksin atau tahun berikutnya; ambang "
+                         ">=10 mIU/mL; 1 seri = 3 dosis."),
+        ("Rujukan", "ACIP/CDC: Immunization of Health-Care Personnel (MMWR 2013;62 RR-10) dan Prevention of "
+                    "Hepatitis B Virus Infection in the United States (MMWR 2018;67 RR-1)."),
+    ]
+    warna_teks = {"Hijau tebal": HIJAU, "Merah tebal": MERAH, "Oranye tebal": ORANYE}
+    warna_status = {AWAM[k][0]: AWAM[k][1] for k in AWAM}
+    for kiri, kanan in isi:
+        wsC.append([kiri, kanan])
+        r = wsC.max_row
+        a_, b_ = wsC.cell(r, 1), wsC.cell(r, 2)
+        b_.alignment = Alignment(wrap_text=True, vertical="top")
+        a_.alignment = Alignment(wrap_text=True, vertical="top")
+        if kanan is None:
+            a_.font = Font(bold=True, size=12, color="1F4E78")
+        elif kiri in warna_teks:
+            a_.font = Font(bold=True, color=warna_teks[kiri])
+        elif kiri in warna_status:
+            a_.fill = PatternFill("solid", fgColor=warna_status[kiri])
+            a_.font = Font(bold=True)
+        elif kiri:
+            a_.font = Font(bold=True)
+
+    # Data lengkap lab (rujukan, bila ingin melihat semua hasil)
+    ws3 = wb.create_sheet("Data Lengkap Lab")
+    baris = [[d["no"], d["nama"], d["nrm"], tgl_awam(r["tanggal"]), r["jenis"], r["teks"], r["sumber"]]
+             for d, h in hasil for r in h["lab"]]
+    tulis_sheet(ws3, ["No", "Nama", "No. RM", "Tanggal", "Pemeriksaan", "Hasil", "Sumber"],
+                baris, [6, 30, 12, 14, 12, 18, 30])
 
     wb.save(a.hasil)
     print(f"{len(hasil)} pegawai -> {a.hasil}")
-    for k in WARNA:
+    for k in URUTAN_STATUS:
         if rekap.get(k):
-            print(f"  {rekap[k]:3d}  {k}")
+            print(f"  {rekap[k]:3d}  {AWAM[k][0]}")
 
 
 if __name__ == "__main__":
