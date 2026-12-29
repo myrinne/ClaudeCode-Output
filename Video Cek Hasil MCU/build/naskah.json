@@ -1,14 +1,14 @@
 [
-["hook","Halo, rekan-rekan pegawai RSCM! Hasil MCU Anda sudah dibaca, belum?"],
-["why","Badan terasa sehat, belum tentu tidak ada temuan. Kalau diketahui lebih awal, bisa lebih cepat ditangani."],
-["intro","Yuk, kita buka hasilnya di EHR RSCM. Cukup enam langkah."],
-["s1","Pertama, masuk ke EHR RSCM. Isi username dan password Anda, lalu klik Login."],
-["s2","Kedua, lihat menu di sebelah kiri. Pilih Informasi Pegawai."],
+["hook","Halo rekan-rekan pegawai RSCM! Hasil MCU Anda sudah dibaca belum?"],
+["why","Badan yang terasa sehat belum tentu bebas dari temuan. Kalau diketahui lebih awal, penanganannya juga bisa lebih cepat."],
+["intro","Yuk kita buka hasilnya di EHR RSCM. Cukup enam langkah saja."],
+["s1","Pertama, masuk ke EHR RSCM dengan username dan password Anda, lalu klik Login."],
+["s2","Kedua, pilih Informasi Pegawai di menu sebelah kiri."],
 ["s3","Ketiga, klik Riwayat Pegawai."],
-["s4","Keempat, pilih Kesehatan Pegawai. Letaknya di ujung kanan."],
-["s5","Kelima, pilih MCU Pegawai. Daftar MCU Anda akan muncul."],
-["s6","Keenam, klik Cetak pada tanggal MCU yang paling baru. Lalu klik Print."],
-["read","Sudah terbuka? Jangan berhenti di situ, ya. Cari bagian Kesimpulan dan Saran, lalu baca sampai selesai."],
-["act","Kalau ada saran untuk periksa ke dokter, jangan ditunda, walaupun badan terasa sehat. Bawa hasil MCU Anda ke fasilitas kesehatan tingkat pertama."],
-["out","Ingat, ya. Buka hasilnya, baca sarannya, lalu periksakan. Terima kasih, dan salam sehat!"]
+["s4","Keempat, pilih Kesehatan Pegawai di ujung kanan."],
+["s5","Kelima, pilih MCU Pegawai. Nanti daftar MCU Anda akan muncul."],
+["s6","Keenam, klik Cetak di tanggal MCU yang paling baru, lalu klik Print."],
+["read","Kalau sudah terbuka, jangan berhenti di situ ya. Cari bagian Kesimpulan dan Saran, lalu baca sampai selesai."],
+["act","Kalau ada saran untuk periksa ke dokter, jangan ditunda ya, walaupun badan terasa sehat. Bawa hasil MCU Anda ke fasilitas kesehatan tingkat pertama."],
+["out","Jadi ingat ya, buka hasilnya, baca sarannya, lalu periksakan. Terima kasih dan salam sehat!"]
 ]

@@ -1,15 +1,19 @@
-# uv run --with edge-tts python tts.py  -> audio/<voice>/<scene>.mp3 (sends only the public script text)
+# uv run --no-project --with edge-tts python tts.py -> audio/gadis/<scene>.mp3 + .json (waktu tiap kata)
 import asyncio,json,pathlib,edge_tts
-V={'gadis':('id-ID-GadisNeural','+12%','+12Hz'),'ava':('en-US-AvaMultilingualNeural','-4%','+0Hz')}
-async def one(sem,n,k,t):
-    v,r,p=V[n];o=pathlib.Path('audio')/n;o.mkdir(parents=True,exist_ok=True);f=o/f'{k}.mp3';ok=o/f'{k}.txt'
-    if ok.exists() and ok.read_text(encoding='utf-8')==f'{V[n]}{t}': return
+V=('id-ID-GadisNeural','+8%','+0Hz');O=pathlib.Path('audio/gadis');O.mkdir(parents=True,exist_ok=True)
+async def one(sem,k,t):
+    ok=O/f'{k}.txt';key=f'{V}{t}'
+    if ok.exists() and ok.read_text(encoding='utf-8')==key: return
     for i in range(6):
         try:
-            async with sem: await asyncio.wait_for(edge_tts.Communicate(t,v,rate=r,pitch=p).save(str(f)),20)
-            ok.write_text(f'{V[n]}{t}',encoding='utf-8');return
+            async with sem,asyncio.timeout(25):
+                b=b'';w=[]
+                async for c in edge_tts.Communicate(t,V[0],rate=V[1],pitch=V[2],boundary='WordBoundary').stream():
+                    if c['type']=='audio': b+=c['data']
+                    elif c['type']=='WordBoundary': w.append([c['offset']/1e7,c['duration']/1e7,c['text']])
+            (O/f'{k}.mp3').write_bytes(b);(O/f'{k}.json').write_text(json.dumps(w,ensure_ascii=False),encoding='utf-8');ok.write_text(key,encoding='utf-8');return
         except Exception as e: err=e;await asyncio.sleep(1+i)
-    print('GAGAL',n,k,type(err).__name__)
+    print('GAGAL',k,repr(err))
 async def main():
-    s=asyncio.Semaphore(3);await asyncio.gather(*[one(s,n,k,t) for n in V for k,t in json.load(open('naskah.json',encoding='utf-8'))])
+    s=asyncio.Semaphore(3);await asyncio.gather(*[one(s,k,t) for k,t in json.load(open('naskah.json',encoding='utf-8'))])
 asyncio.run(main())

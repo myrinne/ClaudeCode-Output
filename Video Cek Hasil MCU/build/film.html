@@ -45,7 +45,7 @@ const up=(id,t,at,d=.55,y=50)=>{const e=eo((t-at)/d),s=$(id).style;s.opacity=e;s
 const pop=(id,t,at,d=.5)=>{const s=$(id).style;s.opacity=cl((t-at)/.15);s.transform=`scale(${Math.max(0,bk((t-at)/d))})`};
 window.seek=async g=>{
  $('b1').style.transform=`translate(${Math.sin(g*.5)*18}px,${Math.cos(g*.4)*16}px)`;$('b2').style.transform=`translate(${Math.cos(g*.45)*18}px,${Math.sin(g*.5)*14}px)`;$('b3').style.transform=`translate(0,${Math.sin(g*.6)*16}px)`;
- let i=T.findIndex(s=>g<s.start+s.dur);if(i<0)i=T.length-1;const s=T[i],t=g-s.start,f=x=>x*s.voice+.25;
+ let i=T.findIndex(s=>g<s.start+s.dur);if(i<0)i=T.length-1;const s=T[i],t=g-s.start,f=x=>s.cue[x];
  document.querySelectorAll('.sc').forEach(e=>e.style.opacity=0);const isS=/^s\d$/.test(s.id),el=$(isS?'steps':s.id);
  el.style.opacity=isS&&s.id!='s1'?1:i==0?1:eo(t/.35);
  if(s.id=='hook'){up('h1',t,-.4);up('h2',t,.35);up('h3',t,.9);const e=eo((t+.3)/.8);$('sheet').style.transform=`translateY(${(1-e)*160+Math.sin(g*1.6)*8}px) rotate(${4-e}deg)`;pop('badge',t,f(.55))}
