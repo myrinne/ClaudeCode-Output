@@ -1,14 +1,14 @@
 [
-["hook","Halo rekan-rekan pegawai RSCM! Hasil MCU Anda sudah dibaca belum?"],
-["why","Badan yang terasa sehat belum tentu bebas dari temuan. Kalau diketahui lebih awal, penanganannya juga bisa lebih cepat."],
-["intro","Yuk kita buka hasilnya di EHR RSCM. Cukup enam langkah saja."],
-["s1","Pertama, masuk ke EHR RSCM dengan username dan password Anda, lalu klik Login."],
-["s2","Kedua, pilih Informasi Pegawai di menu sebelah kiri."],
-["s3","Ketiga, klik Riwayat Pegawai."],
-["s4","Keempat, pilih Kesehatan Pegawai di ujung kanan."],
-["s5","Kelima, pilih MCU Pegawai. Nanti daftar MCU Anda akan muncul."],
-["s6","Keenam, klik Cetak di tanggal MCU yang paling baru, lalu klik Print."],
-["read","Kalau sudah terbuka, jangan berhenti di situ ya. Cari bagian Kesimpulan dan Saran, lalu baca sampai selesai."],
-["act","Kalau ada saran untuk periksa ke dokter, jangan ditunda ya, walaupun badan terasa sehat. Bawa hasil MCU Anda ke fasilitas kesehatan tingkat pertama."],
-["out","Jadi ingat ya, buka hasilnya, baca sarannya, lalu periksakan. Terima kasih dan salam sehat!"]
+["hook", "Halo rekan-rekan pegawai RSCM! Hasil MCU Anda sudah dibaca belum?"],
+["why", "Badan yang terasa sehat belum tentu bebas dari temuan. Kalau diketahui lebih awal, penanganannya juga bisa lebih cepat."],
+["intro", "Yuk kita buka hasilnya di EHR RSCM. Langkahnya mudah saja.", "Yuk kita buka hasilnya di e-ha-er RSCM. Langkahnya mudah saja."],
+["s1", "Pertama, masuk ke EHR RSCM dengan username dan password Anda, lalu klik Login.", "Pertama, masuk ke e-ha-er RSCM dengan username dan password Anda, lalu klik Login."],
+["s2", "Kedua, pilih Informasi Pegawai di menu sebelah kiri."],
+["s3", "Ketiga, klik Riwayat Pegawai."],
+["s4", "Keempat, pilih Kesehatan Pegawai di ujung kanan."],
+["s5", "Kelima, pilih MCU Pegawai. Nanti daftar MCU Anda akan muncul."],
+["s6", "Keenam, klik Cetak di tanggal MCU yang paling baru, lalu klik Print.", "Kenam, klik Cetak di tanggal MCU yang paling baru, lalu klik Print."],
+["read", "Kalau sudah terbuka, jangan berhenti di situ ya. Cari bagian Kesimpulan dan Saran, lalu baca sampai selesai."],
+["act", "Walaupun badan terasa sehat, kalau ada saran periksa ke dokter, jangan ditunda ya! Bawa hasil MCU Anda, lalu datang ke poli atau dokter yang tertulis di bagian Saran.", [["Walaupun badan terasa sehat, kalau ada saran periksa ke dokter, jangan ditunda ya!", "+8%", "+0Hz", "jangan"], ["Jangan ditunda ya!", "+14%", "+35Hz", ""], ["Bawa hasil MCU Anda, lalu datang ke poli atau dokter yang tertulis di bagian Saran.", "+8%", "+0Hz", ""]]],
+["out", "Jadi ingat ya, buka hasilnya, baca sarannya, lalu periksakan. Terima kasih dan salam sehat!"]
 ]
