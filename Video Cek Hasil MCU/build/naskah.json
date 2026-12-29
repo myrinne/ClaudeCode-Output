@@ -9,6 +9,6 @@
 ["s5", "Kelima, pilih MCU Pegawai. Nanti daftar MCU Anda akan muncul."],
 ["s6", "Keenam, klik Cetak di tanggal MCU yang paling baru, lalu klik Print.", "Kenam, klik Cetak di tanggal MCU yang paling baru, lalu klik Print."],
 ["read", "Kalau sudah terbuka, jangan berhenti di situ ya. Cari bagian Kesimpulan dan Saran, lalu baca sampai selesai."],
-["act", "Walaupun badan terasa sehat, kalau ada saran periksa ke dokter, jangan ditunda ya! Bawa hasil MCU Anda, lalu datang ke poli atau dokter yang tertulis di bagian Saran.", [["Walaupun badan terasa sehat, kalau ada saran periksa ke dokter, jangan ditunda ya!", "+8%", "+0Hz", "jangan"], ["Jangan ditunda ya!", "+14%", "+35Hz", ""], ["Bawa hasil MCU Anda, lalu datang ke poli atau dokter yang tertulis di bagian Saran.", "+8%", "+0Hz", ""]]],
-["out", "Jadi ingat ya, buka hasilnya, baca sarannya, lalu periksakan. Terima kasih dan salam sehat!"]
+["act", "Walaupun badan terasa sehat, kalau ada saran periksa ke dokter, jangan ditunda ya! Bawa hasil MCU Anda, lalu datang ke poli atau dokter yang tertulis di bagian Saran."],
+["out", "Jadi ingat ya, buka EHR Anda, baca hasilnya, lalu ikuti sarannya. Terima kasih dan salam sehat!", "Jadi ingat ya, buka e-ha-er Anda, baca hasilnya, lalu ikuti sarannya. Terima kasih dan salam sehat!"]
 ]

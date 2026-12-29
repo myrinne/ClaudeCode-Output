@@ -4,7 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 v,W=sys.argv[1],pathlib.Path(sys.argv[2]);SR=48000;H=pathlib.Path(__file__).parent.resolve();FPS=30
 def ld(f):
     b=sp.run(['ffmpeg','-v','error','-i',str(f),'-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout;return np.frombuffer(b,np.float32).copy()
-CUE=dict(hook={.55:'dibaca'},why={.22:'belum',.52:'Kalau'},intro={.55:'Langkahnya'},s6={.7:'lalu'},read={.5:'Kesimpulan',.64:'Saran',.78:'lalu'},act={.3:'Jangan',.64:'Bawa',.78:'poli'},out={.13:'buka',.29:'baca',.44:'lalu',.82:'Terima'})
+CUE=dict(hook={.55:'dibaca'},why={.22:'belum',.52:'Kalau'},intro={.55:'Langkahnya'},s6={.7:'lalu'},read={.5:'Kesimpulan',.64:'Saran',.78:'lalu'},act={.3:'jangan',.64:'Bawa',.78:'poli'},out={.13:'buka',.29:'baca',.44:'lalu',.82:'Terima'})
 TITIK,KOMA=.45,.18  # jeda alami (detik); jeda bawaan suara ~0,95 dan ~0,45
 def rapat(a,words):
     """Pendekkan jeda bawaan suara; kembalikan audio dan waktu kata yang baru."""
@@ -34,19 +34,18 @@ def keenam(a,w,tambah=.09):
     v_=(out/np.maximum(bobot,.3))[300:300+L+D];n=200;r=np.linspace(0,1,n);y=a.copy();kiri=y[:m[0]+n].copy();kiri[-n:]=kiri[-n:]*(1-r)+v_[:n]*r
     kanan=y[m[-1]-n:].copy();kanan[:n]=kanan[:n]*r+v_[-n:]*(1-r)
     return np.concatenate([kiri,v_[n:-n],kanan]).astype(np.float32),[w[0]]+[[z[0]+tambah,*z[1:]] for z in w[1:]]
-def ucap(k,u):
-    if isinstance(u,str): return rapat(*(keenam(*klip(k)) if k=='s6' else klip(k)))
-    A=[];W=[];t=0
-    for i,x in enumerate(u):  # sambung potongan; potongan bernada naik sedikit lebih keras
-        a,w=klip(f'{k}_{i}')
-        if x[3]: c=next(y for y in w if y[2]==x[3])[0];a=a[:int((c-.03)*SR)];w=[y for y in w if y[0]<c]
-        a,w=rapat(a,w);z=np.flatnonzero(abs(a)>.01);a=a[:z[-1]+int(.04*SR)];a=a*(.12*(1.2 if i==1 else 1)/np.sqrt((a[abs(a)>.02]**2).mean()))
-        g=np.zeros(int((0 if i==len(u)-1 else .07 if x[3] else .34)*SR));A+=[a,g];W+=[(y+t,q) for y,q in w];t+=(len(a)+len(g))/SR
-    return np.concatenate(A).astype(np.float32),W
+def ucap(k):
+    a,w=klip(k)
+    if k=='s6': a,w=keenam(a,w)
+    a,w=rapat(a,w)
+    if k=='act':  # "jangan ditunda ya!" lebih bertenaga: volume naik halus, suara dan nada tidak diubah
+        t=[y for y,q in w];i=[q for _,q in w].index('jangan');x=np.arange(len(a))/SR
+        a=a*np.interp(x,[t[i]-.12,t[i]-.02,t[i+3]-.3,t[i+3]-.05],[1,1.35,1.35,1]).astype(np.float32)
+    return a,w
 def timeline():
     N=json.load(open(H/'naskah.json',encoding='utf-8'));T=[];A=[];t=0
     for k,x,*u in N:
-        u=u[0] if u else x;a,w=ucap(k,u);lisan=u if isinstance(u,str) else ' '.join(([y[0][:y[0].index(y[3])] if y[3] else y[0]][0]).strip() for y in u)
+        lisan=u[0] if u else x;a,w=ucap(k)
         d=len(a)/SR;tot=round((d+.25+(1.6 if k=='out' else .8 if k=='act' else .4 if k[1:].isdigit() else .2))*FPS)/FPS
         if k[1:].isdigit(): tot=max(tot,3.3)
         T.append(dict(id=k,start=t,dur=tot,voice=float(d),text=x,lisan=lisan,w=[(float(y)+.25,q) for y,q in w],cue={str(c):float(next(y for y,z in w if z==q))+.2 for c,q in CUE.get(k,{}).items()}));A.append(a);t+=tot
