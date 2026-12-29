@@ -1,0 +1,62 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:P;font-weight:400;src:url(assets/Poppins-Regular.ttf)}@font-face{font-family:P;font-weight:500;src:url(assets/Poppins-Medium.ttf)}
+@font-face{font-family:P;font-weight:600;src:url(assets/Poppins-SemiBold.ttf)}@font-face{font-family:P;font-weight:700;src:url(assets/Poppins-Bold.ttf)}
+:root{--d:#00666f;--t:#36c2a8;--l:#cfdb3e;--c:#00a9c0;--ink:#0b4a50}
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;overflow:hidden;font-family:P;color:var(--d);background:#eef9f8;position:relative}
+.bg{position:absolute;border-radius:50%}.sc{position:absolute;inset:0;opacity:0}.a{position:absolute}
+.logo{position:absolute;left:80px;top:56px;width:400px}
+h1{font-weight:700;font-size:104px;line-height:1.14;letter-spacing:-2px}h2{font-weight:700;font-size:76px;line-height:1.18;letter-spacing:-1px}
+p{font-weight:500;font-size:44px;line-height:1.4;color:var(--ink)}.pill{display:inline-block;background:var(--l);border-radius:28px;padding:22px 40px;font-weight:700;font-size:46px;color:#004f57;line-height:1.3}
+.card{position:absolute;background:#fff;border-radius:36px;box-shadow:0 18px 50px #00666f1f}
+.ic{display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#4fd3ba,#22a88f);color:#fff}.ic svg{width:58%;height:58%}
+.ln{height:20px;border-radius:10px;background:#d9ebea}
+.st{display:flex;align-items:center;gap:20px;height:92px;font-weight:500;font-size:31px;color:#5d8b8f;padding:0 18px;border-radius:24px}.st b{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#cfe5e4;color:#3f7377;font-size:28px;flex:none}
+.st.on{background:#fff;color:var(--d);font-weight:700;box-shadow:0 10px 30px #00666f22}.st.on b{background:var(--l);color:#004f57}.st.ok b{background:var(--t);color:#fff}
+</style><body>
+<div class=bg id=b1 style="width:620px;height:620px;right:-190px;top:-230px;background:#eef2bd"></div><div class=bg id=b2 style="width:560px;height:560px;left:-230px;bottom:-230px;background:#cdeee7"></div><div class=bg id=b3 style="width:380px;height:380px;right:-70px;bottom:-170px;background:#cdeef5"></div>
+<img class=logo src=assets/logo.png>
+<div class=sc id=hook><div class=a style="left:120px;top:320px;width:950px"><h1 id=h1>Hasil MCU Anda</h1><h1 id=h2 style="color:var(--c)">sudah dibaca?</h1><p id=h3 style="margin-top:36px">Untuk seluruh pegawai RSCM</p></div>
+ <div class=card id=sheet style="left:1200px;top:210px;width:520px;height:690px;padding:56px"><div style="font-weight:700;font-size:42px">Hasil MCU</div><div id=lines></div></div>
+ <div class="a pill" id=badge style="left:1090px;top:740px;box-shadow:0 14px 34px #00666f33">Belum dibuka</div></div>
+<div class=sc id=why><div class="a ic" id=w0 style="left:170px;top:330px;width:430px;height:430px">@heart-search@</div><div class=a style="left:720px;top:300px;width:1100px"><h2 id=w1>Badan terasa sehat?</h2><p id=w2 style="font-size:52px;margin:22px 0 54px">Belum tentu tidak ada temuan.</p><div class=pill id=w3>Diketahui lebih awal,<br>lebih cepat ditangani.</div></div></div>
+<div class=sc id=intro><div class=a style="left:0;width:1920px;top:310px;text-align:center"><h1 id=i1>Buka hasilnya di EHR RSCM</h1><p id=i2 style="font-size:56px;margin-top:24px">Cukup 6 langkah</p></div><div id=nums></div></div>
+<div class=sc id=steps><div class=a id=list style="left:60px;top:232px;width:430px"></div>
+ <div class=a style="left:530px;top:112px;width:1332px;height:543px;border-radius:30px;border:6px solid var(--d);overflow:hidden;background:#fff;box-shadow:0 18px 50px #00666f2b"><img id=scr style="width:1320px;display:block"></div>
+ <div class=card style="left:530px;top:705px;width:1332px;height:250px;display:flex;align-items:center;gap:46px;padding:0 54px"><div id=num style="width:150px;height:150px;border-radius:50%;background:var(--l);display:grid;place-items:center;font-weight:700;font-size:88px;color:#004f57;flex:none"></div><div id=cap><div id=ct style="font-weight:700;font-size:62px;line-height:1.2"></div><div id=cs style="font-weight:500;font-size:40px;color:var(--ink);margin-top:8px"></div></div></div></div>
+<div class=sc id=read><div class=a style="left:120px;top:330px;width:760px"><h2 id=r1>Sudah terbuka?<br><span style="color:var(--c)">Baca 2 bagian ini.</span></h2><p id=r2 style="margin-top:34px">Baca sampai selesai, ya.</p></div>
+ <div class=card id=r0 style="left:960px;top:110px;width:820px;height:860px;padding:54px 60px"><div style="font-weight:700;font-size:42px">Hasil MCU</div><div style="font-size:28px;color:#4d7a7e">Ilustrasi, bukan tampilan asli</div><div class=ln style="width:92%;margin-top:34px"></div><div class=ln style="width:70%;margin-top:20px"></div>
+ <div class=rb id=rk>KESIMPULAN<small>Apa yang ditemukan</small></div><div class=rb id=rs>SARAN<small>Apa yang perlu Anda lakukan</small></div></div><style>.rb{margin-top:38px;border-radius:26px;padding:38px 42px;font-weight:700;font-size:56px;line-height:1.2;background:#eaf5f4;border:6px solid transparent}.rb small{display:block;font-weight:500;font-size:38px;margin-top:8px;color:var(--ink)}</style></div>
+<div class=sc id=act><div class=a style="left:0;width:1920px;top:190px;text-align:center"><h2 id=a1 style="font-size:84px">Ada saran periksa ke dokter?</h2><div style="margin-top:28px"><span class=pill id=a2 style="font-size:52px">Jangan ditunda, walau badan terasa sehat</span></div></div>
+ <div class=card id=a3 style="left:150px;top:540px;width:780px;height:380px"></div><div class=card id=a4 style="left:990px;top:540px;width:780px;height:380px"></div></div>
+<div class=sc id=out><div class=a style="left:0;width:1920px;top:215px;text-align:center"><h2 id=o0 style="font-size:88px">Cek hasil MCU Anda hari ini</h2></div><div id=ocs></div><p class=a id=o4 style="left:0;width:1920px;top:890px;text-align:center;font-weight:600">Salam sehat!</p></div>
+<script>
+const $=i=>document.getElementById(i),cl=x=>Math.max(0,Math.min(1,x)),eo=x=>1-Math.pow(1-cl(x),3),bk=x=>{x=cl(x);return 1+2.2*Math.pow(x-1,3)+1.2*Math.pow(x-1,2)};
+const ICON={file:`@file-text@`,st:`@stethoscope@`,hos:`@building-hospital@`,eye:`@eye@`};
+const S=[['Log in EHR RSCM','Isi username dan password, lalu klik Login'],['Pilih Informasi Pegawai','Di daftar menu sebelah kiri'],['Klik Riwayat Pegawai','Di baris tab paling atas'],['Pilih Kesehatan Pegawai','Di ujung kanan baris tab kedua'],['Pilih MCU Pegawai','Daftar MCU Anda akan muncul'],['Klik Cetak, lalu Print','Pilih tanggal MCU yang paling baru']],L=['Log in','Informasi Pegawai','Riwayat Pegawai','Kesehatan Pegawai','MCU Pegawai','Cetak hasil'];
+$('lines').innerHTML=[80,95,60,90,75,88,50,70].map(w=>`<div class=ln style="width:${w}%;margin-top:36px"></div>`).join('');
+$('list').innerHTML=L.map((s,i)=>`<div class=st id=l${i}><b>${i+1}</b>${s}</div>`).join('');
+$('nums').innerHTML=[0,1,2,3,4,5].map(i=>`<div class="a ic" id=n${i} style="left:${405+i*190}px;top:660px;width:150px;height:150px;font-weight:700;font-size:76px">${i+1}</div>`).join('');
+const card=(ic,h,s)=>`<div style="display:flex;align-items:center;gap:44px;height:100%;padding:0 48px"><div class=ic style="width:170px;height:170px;flex:none">${ICON[ic]}</div><div><div style="font-weight:700;font-size:50px;line-height:1.2">${h}</div><div style="font-weight:500;font-size:36px;line-height:1.35;color:var(--ink);margin-top:12px">${s}</div></div></div>`;
+$('a3').innerHTML=card('file','Bawa hasil MCU Anda','Yang sudah dicetak tadi');$('a4').innerHTML=card('hos','Datang ke Faskes Tingkat Pertama','Puskesmas atau klinik tempat Anda terdaftar');
+$('ocs').innerHTML=[['file','Buka','hasilnya'],['eye','Baca','sarannya'],['st','Periksakan','ke dokter']].map((c,i)=>`<div class=card id=o${i+1} style="left:${225+i*510}px;top:430px;width:450px;height:400px;text-align:center;padding-top:44px"><div class=ic style="width:150px;height:150px;margin:auto">${ICON[c[0]]}</div><div style="font-weight:700;font-size:62px;margin-top:18px">${c[1]}</div><div style="font-weight:500;font-size:40px;color:var(--ink)">${c[2]}</div></div>`).join('');
+let T,NF;const imgs={};
+window.init=async(t,nf)=>{T=t;NF=nf;for(const k in nf){imgs[k]=[];for(let i=1;i<=nf[k];i++){const m=new Image();m.src=`w/${k}/${String(i).padStart(4,'0')}.jpg`;imgs[k].push(m)}}await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>0)))};
+const up=(id,t,at,d=.55,y=50)=>{const e=eo((t-at)/d),s=$(id).style;s.opacity=e;s.transform=`translateY(${(1-e)*y}px)`};
+const pop=(id,t,at,d=.5)=>{const s=$(id).style;s.opacity=cl((t-at)/.15);s.transform=`scale(${Math.max(0,bk((t-at)/d))})`};
+window.seek=async g=>{
+ $('b1').style.transform=`translate(${Math.sin(g*.5)*18}px,${Math.cos(g*.4)*16}px)`;$('b2').style.transform=`translate(${Math.cos(g*.45)*18}px,${Math.sin(g*.5)*14}px)`;$('b3').style.transform=`translate(0,${Math.sin(g*.6)*16}px)`;
+ let i=T.findIndex(s=>g<s.start+s.dur);if(i<0)i=T.length-1;const s=T[i],t=g-s.start,f=x=>x*s.voice+.25;
+ document.querySelectorAll('.sc').forEach(e=>e.style.opacity=0);const isS=/^s\d$/.test(s.id),el=$(isS?'steps':s.id);
+ el.style.opacity=isS&&s.id!='s1'?1:i==0?1:eo(t/.35);
+ if(s.id=='hook'){up('h1',t,-.4);up('h2',t,.35);up('h3',t,.9);const e=eo((t+.3)/.8);$('sheet').style.transform=`translateY(${(1-e)*160+Math.sin(g*1.6)*8}px) rotate(${4-e}deg)`;pop('badge',t,f(.55))}
+ if(s.id=='why'){pop('w0',t,.05);up('w1',t,.15);up('w2',t,f(.22));pop('w3',t,f(.52))}
+ if(s.id=='intro'){up('i1',t,.1);up('i2',t,f(.55));for(let k=0;k<6;k++)pop('n'+k,t,f(.55)+k*.13)}
+ if(isS){const n=+s.id[1]-1;for(let k=0;k<6;k++)$('l'+k).className='st'+(k==n?' on':k<n?' ok':'');
+  let k=s.id,q=t;if(k=='s6'&&t>f(.7)){k='s7';q=t-f(.7)}
+  const arr=imgs[k],m=arr[Math.min(arr.length-1,Math.floor(q*30))];await m.decode().catch(()=>0);$('scr').src=m.src;await $('scr').decode();$('scr').style.opacity=i&&s.id!='s1'?.25+.75*eo(t/.25):1;
+  $('num').textContent=n+1;$('ct').textContent=S[n][0];$('cs').textContent=S[n][1];pop('num',t,.02);const e=eo(t/.45);$('cap').style.opacity=e;$('cap').style.transform=`translateX(${(1-e)*50}px)`}
+ if(s.id=='read'){up('r1',t,.1);up('r2',t,f(.78));up('r0',t,.1,.6,90);const h=(id,at,c)=>{const e=eo((t-at)/.4);$(id).style.background=e?`color-mix(in srgb,${c} ${e*100}%,#eaf5f4)`:'';$(id).style.borderColor=e?`rgba(0,102,111,${e})`:'transparent';$(id).style.transform=`scale(${1+.04*Math.sin(Math.PI*cl((t-at)/.5))})`};h('rk',f(.5),'#dff5ef');h('rs',f(.64),'#cfdb3e')}
+ if(s.id=='act'){up('a1',t,.1);pop('a2',t,f(.3));up('a3',t,f(.64));up('a4',t,f(.78))}
+ if(s.id=='out'){up('o0',t,.05);up('o1',t,f(.13));up('o2',t,f(.29));up('o3',t,f(.44));up('o4',t,f(.82))}
+};
+</script>
