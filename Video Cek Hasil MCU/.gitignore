@@ -1,0 +1,6 @@
+# Repo publik: rekaman layar EHR dan video jadi tidak di-commit
+*.mp4
+*.srt
+audio/
+w/
+__pycache__/
